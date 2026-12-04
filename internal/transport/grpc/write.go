@@ -52,7 +52,6 @@ func (s *WriteServer) AppendEvents(ctx context.Context, r *pb.AppendEventsReques
 			Image:       e.Image,
 			ExitCode:    e.ExitCode,
 			Attributes:  e.Attributes,
-			Raw:         e.Raw,
 		}
 	}
 	result, err := s.writer.Append(ctx, metadata(r.GetProducer()), events, proto.Size(r))

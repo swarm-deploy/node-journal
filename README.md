@@ -131,14 +131,14 @@ Allowed object types: container, network, volume, image, daemon, collector.
 `sequence`, `occurred_at`, `source`, `scope`, `object_type`, and `action` are
 required. Object identifiers and enrichment fields may be absent, since daemon
 and collector events do not necessarily identify a container. Exit code is
-nullable. Attributes are string key/value pairs; raw is optional UTF-8 JSON.
+nullable. Attributes are string key/value pairs.
 Timestamps are preserved at nanosecond precision in the range [1678-01-01,
-2262-01-01). Raw payloads and attributes are never logged.
+2262-01-01). Attributes are never logged.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;
 attributes have at most 128 entries; normalized metadata per event is at most
-64 KiB, excluding raw. UTF-8 and JSON validity are checked. These bounds protect
+64 KiB. UTF-8 validity is checked. These bounds protect
 read response memory as well as ingestion memory.
 
 ### Read API
@@ -155,8 +155,8 @@ exclusive `(occurred_at, id)` cursor, original upper time bound, and a fingerpri
 of the filters. Reuse exactly the same filters and order; page size may change.
 Tokens are versioned, untrusted input, not authorization or long-term bookmarks.
 No offsets are used. Pages may be shorter than the requested limit to keep
-responses near 3 MiB. Search always omits raw; `GetEvent` returns the complete
-record, including raw. Records removed by retention return `NotFound`.
+responses near 3 MiB. `GetEvent` returns one complete normalized record. Records
+removed by retention return `NotFound`.
 
 Pagination is a live timeline, not a database snapshot. Concurrent ingestion or
 retention can change subsequent pages; tie ordering is deterministic and already
@@ -249,7 +249,7 @@ migrations and rejects a database whose Goose schema version is unsupported.
 ## Observability
 
 Logs use `log/slog` JSON with context-aware calls. They include lifecycle and safe
-operation identifiers, never request bodies, raw payloads, attributes, or database
+operation identifiers, never request bodies, attributes, or database
 connection strings. Metrics are served at `/metrics` on the configured listener.
 Read mode registers storage collectors only. Each runtime has its own registry.
 

@@ -108,8 +108,6 @@ type IncomingEvent struct {
 	ExitCode *int32
 	// Attributes contains normalized key/value metadata.
 	Attributes map[string]string
-	// Raw optionally contains JSON and is omitted from search results.
-	Raw []byte
 }
 
 // Event is the stored journal record.
@@ -218,7 +216,7 @@ type WriteRepository interface {
 
 // ReadRepository exposes immutable views of journal state.
 type ReadRepository interface {
-	// Search returns ordered events without raw payloads.
+	// Search returns ordered events.
 	Search(context.Context, Search) ([]Event, error)
 	// GetEvent returns one complete event.
 	GetEvent(context.Context, string) (Event, error)

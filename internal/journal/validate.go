@@ -1,7 +1,6 @@
 package journal
 
 import (
-	"encoding/json"
 	"math"
 	"strings"
 	"time"
@@ -96,10 +95,6 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 		}
 		if size-before > 64<<10 {
 			return &Invalid{"normalized event metadata exceeds 64 KiB"}
-		}
-		size += len(e.Raw)
-		if e.Raw != nil && (!utf8.Valid(e.Raw) || !json.Valid(e.Raw)) {
-			return &Invalid{"raw must contain valid UTF-8 JSON"}
 		}
 	}
 	if size > maxBytes || wireBytes > maxBytes {

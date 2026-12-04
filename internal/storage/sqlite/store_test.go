@@ -52,7 +52,6 @@ func events(p journal.ProducerMetadata, at time.Time, count int) []journal.Event
 				TaskID:      "task",
 				ContainerID: "container",
 				Attributes:  map[string]string{"a": "b"},
-				Raw:         []byte(`{"secret":"payload"}`),
 			},
 		}
 	}
@@ -163,7 +162,6 @@ func TestSearchFiltersAndPagination(t *testing.T) {
 			require.NoError(t, err)
 			assert.Len(t, rows, tc.count)
 			for _, e := range rows {
-				assert.Empty(t, e.Raw)
 				assert.Equal(t, journal.Classifier, e.Classifier)
 			}
 		})
@@ -334,7 +332,7 @@ func TestDatabaseMaxSizeRollbackAndRetention(t *testing.T) {
 		batch := events(p, old, 2)
 		batch[0].Sequence = acknowledged + 1
 		batch[1].Sequence = acknowledged + 2
-		batch[1].Raw = []byte(`{"data":"` + strings.Repeat("x", 64<<10) + `"}`)
+		batch[1].Attributes["data"] = strings.Repeat("x", 64<<10)
 		result, appendErr := db.Append(ctx, p, batch, now)
 		if appendErr != nil {
 			var sqliteErr *sqlitedriver.Error

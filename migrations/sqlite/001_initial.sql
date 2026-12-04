@@ -34,7 +34,6 @@ CREATE TABLE events (
  image TEXT,
  exit_code INTEGER,
  attributes TEXT NOT NULL CHECK (json_valid(attributes)),
- raw BLOB CHECK (raw IS NULL OR json_valid(raw)),
  UNIQUE (producer_id, sequence)
 );
 CREATE INDEX events_occurred_at ON events (occurred_at DESC);
