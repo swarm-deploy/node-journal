@@ -88,7 +88,7 @@ No partitions, automatic full VACUUM, or PostgreSQL support are implemented.
 
 ## gRPC contracts
 
-The versioned contract is [`nodejournal.v1`](api/nodejournal/v1/journal.proto).
+The versioned contract is [`swarm_deploy.nodejournal.v1`](api/nodejournal/v1/journal.proto).
 Generated clients are committed in the independent
 `github.com/swarm-deploy/node-journal/pkg/grpc-api` module. Consumers import
 `github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1` without taking
@@ -113,7 +113,7 @@ a new spool history.
 
 Overlapping deliveries and concurrent producers are serialized. Gaps and
 out-of-order batches return `FailedPrecondition` with `expected_sequence` and
-`acknowledged_sequence` in the message and a typed `nodejournal.v1.SequenceFailure`
+`acknowledged_sequence` in the message and a typed `swarm_deploy.nodejournal.v1.SequenceFailure`
 status detail. There is no reorder buffer. Retry the missing sequence first.
 A full queue returns `ResourceExhausted`; retry with bounded exponential backoff.
 Validation errors return `InvalidArgument`, missing records return `NotFound`.

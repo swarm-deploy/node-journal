@@ -19,8 +19,8 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	JournalWriteService_AppendEvents_FullMethodName = "/nodejournal.v1.JournalWriteService/AppendEvents"
-	JournalWriteService_Heartbeat_FullMethodName    = "/nodejournal.v1.JournalWriteService/Heartbeat"
+	JournalWriteService_AppendEvents_FullMethodName = "/swarm_deploy.nodejournal.v1.JournalWriteService/AppendEvents"
+	JournalWriteService_Heartbeat_FullMethodName    = "/swarm_deploy.nodejournal.v1.JournalWriteService/Heartbeat"
 )
 
 // JournalWriteServiceClient is the client API for JournalWriteService service.
@@ -146,7 +146,7 @@ func _JournalWriteService_Heartbeat_Handler(srv interface{}, ctx context.Context
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var JournalWriteService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "nodejournal.v1.JournalWriteService",
+	ServiceName: "swarm_deploy.nodejournal.v1.JournalWriteService",
 	HandlerType: (*JournalWriteServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -163,10 +163,10 @@ var JournalWriteService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	JournalReadService_SearchEvents_FullMethodName  = "/nodejournal.v1.JournalReadService/SearchEvents"
-	JournalReadService_GetEvent_FullMethodName      = "/nodejournal.v1.JournalReadService/GetEvent"
-	JournalReadService_ListProducers_FullMethodName = "/nodejournal.v1.JournalReadService/ListProducers"
-	JournalReadService_GetProducer_FullMethodName   = "/nodejournal.v1.JournalReadService/GetProducer"
+	JournalReadService_SearchEvents_FullMethodName  = "/swarm_deploy.nodejournal.v1.JournalReadService/SearchEvents"
+	JournalReadService_GetEvent_FullMethodName      = "/swarm_deploy.nodejournal.v1.JournalReadService/GetEvent"
+	JournalReadService_ListProducers_FullMethodName = "/swarm_deploy.nodejournal.v1.JournalReadService/ListProducers"
+	JournalReadService_GetProducer_FullMethodName   = "/swarm_deploy.nodejournal.v1.JournalReadService/GetProducer"
 )
 
 // JournalReadServiceClient is the client API for JournalReadService service.
@@ -354,7 +354,7 @@ func _JournalReadService_GetProducer_Handler(srv interface{}, ctx context.Contex
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var JournalReadService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "nodejournal.v1.JournalReadService",
+	ServiceName: "swarm_deploy.nodejournal.v1.JournalReadService",
 	HandlerType: (*JournalReadServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{

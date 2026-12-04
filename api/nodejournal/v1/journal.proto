@@ -1,5 +1,5 @@
 syntax = "proto3";
-package nodejournal.v1;
+package swarm_deploy.nodejournal.v1;
 
 import "google/protobuf/timestamp.proto";
 

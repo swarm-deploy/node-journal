@@ -696,7 +696,7 @@ type Event struct {
 	NodeId         string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	ReceivedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`
 	Event          *IncomingEvent         `protobuf:"bytes,5,opt,name=event,proto3" json:"event,omitempty"`
-	Severity       Severity               `protobuf:"varint,6,opt,name=severity,proto3,enum=nodejournal.v1.Severity" json:"severity,omitempty"`
+	Severity       Severity               `protobuf:"varint,6,opt,name=severity,proto3,enum=swarm_deploy.nodejournal.v1.Severity" json:"severity,omitempty"`
 	SeverityReason string                 `protobuf:"bytes,7,opt,name=severity_reason,json=severityReason,proto3" json:"severity_reason,omitempty"`
 	Classifier     string                 `protobuf:"bytes,8,opt,name=classifier,proto3" json:"classifier,omitempty"`
 	unknownFields  protoimpl.UnknownFields
@@ -802,8 +802,8 @@ type SearchEventsRequest struct {
 	Sources         []string               `protobuf:"bytes,8,rep,name=sources,proto3" json:"sources,omitempty"`
 	ObjectTypes     []string               `protobuf:"bytes,9,rep,name=object_types,json=objectTypes,proto3" json:"object_types,omitempty"`
 	Actions         []string               `protobuf:"bytes,10,rep,name=actions,proto3" json:"actions,omitempty"`
-	MinimumSeverity Severity               `protobuf:"varint,11,opt,name=minimum_severity,json=minimumSeverity,proto3,enum=nodejournal.v1.Severity" json:"minimum_severity,omitempty"`
-	SortOrder       SortOrder              `protobuf:"varint,12,opt,name=sort_order,json=sortOrder,proto3,enum=nodejournal.v1.SortOrder" json:"sort_order,omitempty"`
+	MinimumSeverity Severity               `protobuf:"varint,11,opt,name=minimum_severity,json=minimumSeverity,proto3,enum=swarm_deploy.nodejournal.v1.Severity" json:"minimum_severity,omitempty"`
+	SortOrder       SortOrder              `protobuf:"varint,12,opt,name=sort_order,json=sortOrder,proto3,enum=swarm_deploy.nodejournal.v1.SortOrder" json:"sort_order,omitempty"`
 	Limit           uint32                 `protobuf:"varint,13,opt,name=limit,proto3" json:"limit,omitempty"`
 	// Reuse the same filters and order on subsequent pages. Tokens are opaque.
 	PageToken     string `protobuf:"bytes,14,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
@@ -1086,7 +1086,7 @@ type Producer struct {
 	LastSeenAt     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
 	LastSequence   uint64                 `protobuf:"varint,4,opt,name=last_sequence,json=lastSequence,proto3" json:"last_sequence,omitempty"`
 	LastOccurredAt *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=last_occurred_at,json=lastOccurredAt,proto3" json:"last_occurred_at,omitempty"`
-	State          ProducerState          `protobuf:"varint,6,opt,name=state,proto3,enum=nodejournal.v1.ProducerState" json:"state,omitempty"`
+	State          ProducerState          `protobuf:"varint,6,opt,name=state,proto3,enum=swarm_deploy.nodejournal.v1.ProducerState" json:"state,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -1166,7 +1166,7 @@ func (x *Producer) GetState() ProducerState {
 type ListProducersRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
-	State         ProducerState          `protobuf:"varint,2,opt,name=state,proto3,enum=nodejournal.v1.ProducerState" json:"state,omitempty"`
+	State         ProducerState          `protobuf:"varint,2,opt,name=state,proto3,enum=swarm_deploy.nodejournal.v1.ProducerState" json:"state,omitempty"`
 	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"`
 	PageToken     string                 `protobuf:"bytes,4,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1375,13 +1375,13 @@ var File_nodejournal_v1_journal_proto protoreflect.FileDescriptor
 
 const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\n" +
-	"\x1cnodejournal/v1/journal.proto\x12\x0enodejournal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x01\n" +
+	"\x1cnodejournal/v1/journal.proto\x12\x1bswarm_deploy.nodejournal.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x9a\x01\n" +
 	"\x10ProducerMetadata\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x17\n" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
 	"\tnode_name\x18\x03 \x01(\tR\bnodeName\x12\x1b\n" +
 	"\tengine_id\x18\x04 \x01(\tR\bengineId\x12#\n" +
-	"\ragent_version\x18\x05 \x01(\tR\fagentVersion\"\x97\x05\n" +
+	"\ragent_version\x18\x05 \x01(\tR\fagentVersion\"\xa4\x05\n" +
 	"\rIncomingEvent\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1402,9 +1402,9 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\ttask_name\x18\f \x01(\tR\btaskName\x12!\n" +
 	"\fcontainer_id\x18\r \x01(\tR\vcontainerId\x12\x14\n" +
 	"\x05image\x18\x0e \x01(\tR\x05image\x12 \n" +
-	"\texit_code\x18\x0f \x01(\x05H\x00R\bexitCode\x88\x01\x01\x12M\n" +
+	"\texit_code\x18\x0f \x01(\x05H\x00R\bexitCode\x88\x01\x01\x12Z\n" +
 	"\n" +
-	"attributes\x18\x10 \x03(\v2-.nodejournal.v1.IncomingEvent.AttributesEntryR\n" +
+	"attributes\x18\x10 \x03(\v2:.swarm_deploy.nodejournal.v1.IncomingEvent.AttributesEntryR\n" +
 	"attributes\x12\x15\n" +
 	"\x03raw\x18\x11 \x01(\fH\x01R\x03raw\x88\x01\x01\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
@@ -1412,36 +1412,36 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +
 	"\n" +
 	"_exit_codeB\x06\n" +
-	"\x04_raw\"\x8a\x01\n" +
-	"\x13AppendEventsRequest\x12<\n" +
-	"\bproducer\x18\x01 \x01(\v2 .nodejournal.v1.ProducerMetadataR\bproducer\x125\n" +
-	"\x06events\x18\x02 \x03(\v2\x1d.nodejournal.v1.IncomingEventR\x06events\"\x8b\x01\n" +
+	"\x04_raw\"\xa4\x01\n" +
+	"\x13AppendEventsRequest\x12I\n" +
+	"\bproducer\x18\x01 \x01(\v2-.swarm_deploy.nodejournal.v1.ProducerMetadataR\bproducer\x12B\n" +
+	"\x06events\x18\x02 \x03(\v2*.swarm_deploy.nodejournal.v1.IncomingEventR\x06events\"\x8b\x01\n" +
 	"\x14AppendEventsResponse\x123\n" +
 	"\x15acknowledged_sequence\x18\x01 \x01(\x04R\x14acknowledgedSequence\x12\x1a\n" +
 	"\bingested\x18\x02 \x01(\rR\bingested\x12\"\n" +
 	"\fdeduplicated\x18\x03 \x01(\rR\fdeduplicated\"s\n" +
 	"\x0fSequenceFailure\x12+\n" +
 	"\x11expected_sequence\x18\x01 \x01(\x04R\x10expectedSequence\x123\n" +
-	"\x15acknowledged_sequence\x18\x02 \x01(\x04R\x14acknowledgedSequence\"P\n" +
-	"\x10HeartbeatRequest\x12<\n" +
-	"\bproducer\x18\x01 \x01(\v2 .nodejournal.v1.ProducerMetadataR\bproducer\"\x85\x01\n" +
+	"\x15acknowledged_sequence\x18\x02 \x01(\x04R\x14acknowledgedSequence\"]\n" +
+	"\x10HeartbeatRequest\x12I\n" +
+	"\bproducer\x18\x01 \x01(\v2-.swarm_deploy.nodejournal.v1.ProducerMetadataR\bproducer\"\x85\x01\n" +
 	"\x11HeartbeatResponse\x123\n" +
 	"\x15acknowledged_sequence\x18\x01 \x01(\x04R\x14acknowledgedSequence\x12;\n" +
 	"\vserver_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"serverTime\"\xc2\x02\n" +
+	"serverTime\"\xdc\x02\n" +
 	"\x05Event\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1f\n" +
 	"\vproducer_id\x18\x02 \x01(\tR\n" +
 	"producerId\x12\x17\n" +
 	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12;\n" +
 	"\vreceived_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"receivedAt\x123\n" +
-	"\x05event\x18\x05 \x01(\v2\x1d.nodejournal.v1.IncomingEventR\x05event\x124\n" +
-	"\bseverity\x18\x06 \x01(\x0e2\x18.nodejournal.v1.SeverityR\bseverity\x12'\n" +
+	"receivedAt\x12@\n" +
+	"\x05event\x18\x05 \x01(\v2*.swarm_deploy.nodejournal.v1.IncomingEventR\x05event\x12A\n" +
+	"\bseverity\x18\x06 \x01(\x0e2%.swarm_deploy.nodejournal.v1.SeverityR\bseverity\x12'\n" +
 	"\x0fseverity_reason\x18\a \x01(\tR\x0eseverityReason\x12\x1e\n" +
 	"\n" +
 	"classifier\x18\b \x01(\tR\n" +
-	"classifier\"\x9d\x04\n" +
+	"classifier\"\xb7\x04\n" +
 	"\x13SearchEventsRequest\x12.\n" +
 	"\x04from\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x04from\x12*\n" +
 	"\x02to\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x02to\x12\x19\n" +
@@ -1454,42 +1454,42 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\asources\x18\b \x03(\tR\asources\x12!\n" +
 	"\fobject_types\x18\t \x03(\tR\vobjectTypes\x12\x18\n" +
 	"\aactions\x18\n" +
-	" \x03(\tR\aactions\x12C\n" +
-	"\x10minimum_severity\x18\v \x01(\x0e2\x18.nodejournal.v1.SeverityR\x0fminimumSeverity\x128\n" +
+	" \x03(\tR\aactions\x12P\n" +
+	"\x10minimum_severity\x18\v \x01(\x0e2%.swarm_deploy.nodejournal.v1.SeverityR\x0fminimumSeverity\x12E\n" +
 	"\n" +
-	"sort_order\x18\f \x01(\x0e2\x19.nodejournal.v1.SortOrderR\tsortOrder\x12\x14\n" +
+	"sort_order\x18\f \x01(\x0e2&.swarm_deploy.nodejournal.v1.SortOrderR\tsortOrder\x12\x14\n" +
 	"\x05limit\x18\r \x01(\rR\x05limit\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x0e \x01(\tR\tpageToken\"m\n" +
-	"\x14SearchEventsResponse\x12-\n" +
-	"\x06events\x18\x01 \x03(\v2\x15.nodejournal.v1.EventR\x06events\x12&\n" +
+	"page_token\x18\x0e \x01(\tR\tpageToken\"z\n" +
+	"\x14SearchEventsResponse\x12:\n" +
+	"\x06events\x18\x01 \x03(\v2\".swarm_deploy.nodejournal.v1.EventR\x06events\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"!\n" +
 	"\x0fGetEventRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"?\n" +
-	"\x10GetEventResponse\x12+\n" +
-	"\x05event\x18\x01 \x01(\v2\x15.nodejournal.v1.EventR\x05event\"\xe1\x02\n" +
-	"\bProducer\x12<\n" +
-	"\bmetadata\x18\x01 \x01(\v2 .nodejournal.v1.ProducerMetadataR\bmetadata\x129\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"L\n" +
+	"\x10GetEventResponse\x128\n" +
+	"\x05event\x18\x01 \x01(\v2\".swarm_deploy.nodejournal.v1.EventR\x05event\"\xfb\x02\n" +
+	"\bProducer\x12I\n" +
+	"\bmetadata\x18\x01 \x01(\v2-.swarm_deploy.nodejournal.v1.ProducerMetadataR\bmetadata\x129\n" +
 	"\n" +
 	"created_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tcreatedAt\x12<\n" +
 	"\flast_seen_at\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"lastSeenAt\x12#\n" +
 	"\rlast_sequence\x18\x04 \x01(\x04R\flastSequence\x12D\n" +
-	"\x10last_occurred_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0elastOccurredAt\x123\n" +
-	"\x05state\x18\x06 \x01(\x0e2\x1d.nodejournal.v1.ProducerStateR\x05state\"\x99\x01\n" +
+	"\x10last_occurred_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\x0elastOccurredAt\x12@\n" +
+	"\x05state\x18\x06 \x01(\x0e2*.swarm_deploy.nodejournal.v1.ProducerStateR\x05state\"\xa6\x01\n" +
 	"\x14ListProducersRequest\x12\x17\n" +
-	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x123\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x1d.nodejournal.v1.ProducerStateR\x05state\x12\x14\n" +
+	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12@\n" +
+	"\x05state\x18\x02 \x01(\x0e2*.swarm_deploy.nodejournal.v1.ProducerStateR\x05state\x12\x14\n" +
 	"\x05limit\x18\x03 \x01(\rR\x05limit\x12\x1d\n" +
 	"\n" +
-	"page_token\x18\x04 \x01(\tR\tpageToken\"w\n" +
-	"\x15ListProducersResponse\x126\n" +
-	"\tproducers\x18\x01 \x03(\v2\x18.nodejournal.v1.ProducerR\tproducers\x12&\n" +
+	"page_token\x18\x04 \x01(\tR\tpageToken\"\x84\x01\n" +
+	"\x15ListProducersResponse\x12C\n" +
+	"\tproducers\x18\x01 \x03(\v2%.swarm_deploy.nodejournal.v1.ProducerR\tproducers\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"$\n" +
 	"\x12GetProducerRequest\x12\x0e\n" +
-	"\x02id\x18\x01 \x01(\tR\x02id\"K\n" +
-	"\x13GetProducerResponse\x124\n" +
-	"\bproducer\x18\x01 \x01(\v2\x18.nodejournal.v1.ProducerR\bproducer*x\n" +
+	"\x02id\x18\x01 \x01(\tR\x02id\"X\n" +
+	"\x13GetProducerResponse\x12A\n" +
+	"\bproducer\x18\x01 \x01(\v2%.swarm_deploy.nodejournal.v1.ProducerR\bproducer*x\n" +
 	"\bSeverity\x12\x18\n" +
 	"\x14SEVERITY_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSEVERITY_INFO\x10\n" +
@@ -1504,15 +1504,15 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\rProducerState\x12\x1e\n" +
 	"\x1aPRODUCER_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15PRODUCER_STATE_ACTIVE\x10\x01\x12\x18\n" +
-	"\x14PRODUCER_STATE_STALE\x10\x022\xc2\x01\n" +
-	"\x13JournalWriteService\x12Y\n" +
-	"\fAppendEvents\x12#.nodejournal.v1.AppendEventsRequest\x1a$.nodejournal.v1.AppendEventsResponse\x12P\n" +
-	"\tHeartbeat\x12 .nodejournal.v1.HeartbeatRequest\x1a!.nodejournal.v1.HeartbeatResponse2\xf4\x02\n" +
-	"\x12JournalReadService\x12Y\n" +
-	"\fSearchEvents\x12#.nodejournal.v1.SearchEventsRequest\x1a$.nodejournal.v1.SearchEventsResponse\x12M\n" +
-	"\bGetEvent\x12\x1f.nodejournal.v1.GetEventRequest\x1a .nodejournal.v1.GetEventResponse\x12\\\n" +
-	"\rListProducers\x12$.nodejournal.v1.ListProducersRequest\x1a%.nodejournal.v1.ListProducersResponse\x12V\n" +
-	"\vGetProducer\x12\".nodejournal.v1.GetProducerRequest\x1a#.nodejournal.v1.GetProducerResponseBPZNgithub.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1;nodejournalv1b\x06proto3"
+	"\x14PRODUCER_STATE_STALE\x10\x022\xf6\x01\n" +
+	"\x13JournalWriteService\x12s\n" +
+	"\fAppendEvents\x120.swarm_deploy.nodejournal.v1.AppendEventsRequest\x1a1.swarm_deploy.nodejournal.v1.AppendEventsResponse\x12j\n" +
+	"\tHeartbeat\x12-.swarm_deploy.nodejournal.v1.HeartbeatRequest\x1a..swarm_deploy.nodejournal.v1.HeartbeatResponse2\xdc\x03\n" +
+	"\x12JournalReadService\x12s\n" +
+	"\fSearchEvents\x120.swarm_deploy.nodejournal.v1.SearchEventsRequest\x1a1.swarm_deploy.nodejournal.v1.SearchEventsResponse\x12g\n" +
+	"\bGetEvent\x12,.swarm_deploy.nodejournal.v1.GetEventRequest\x1a-.swarm_deploy.nodejournal.v1.GetEventResponse\x12v\n" +
+	"\rListProducers\x121.swarm_deploy.nodejournal.v1.ListProducersRequest\x1a2.swarm_deploy.nodejournal.v1.ListProducersResponse\x12p\n" +
+	"\vGetProducer\x12/.swarm_deploy.nodejournal.v1.GetProducerRequest\x1a0.swarm_deploy.nodejournal.v1.GetProducerResponseBPZNgithub.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1;nodejournalv1b\x06proto3"
 
 var (
 	file_nodejournal_v1_journal_proto_rawDescOnce sync.Once
@@ -1529,65 +1529,65 @@ func file_nodejournal_v1_journal_proto_rawDescGZIP() []byte {
 var file_nodejournal_v1_journal_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_nodejournal_v1_journal_proto_msgTypes = make([]protoimpl.MessageInfo, 18)
 var file_nodejournal_v1_journal_proto_goTypes = []any{
-	(Severity)(0),                 // 0: nodejournal.v1.Severity
-	(SortOrder)(0),                // 1: nodejournal.v1.SortOrder
-	(ProducerState)(0),            // 2: nodejournal.v1.ProducerState
-	(*ProducerMetadata)(nil),      // 3: nodejournal.v1.ProducerMetadata
-	(*IncomingEvent)(nil),         // 4: nodejournal.v1.IncomingEvent
-	(*AppendEventsRequest)(nil),   // 5: nodejournal.v1.AppendEventsRequest
-	(*AppendEventsResponse)(nil),  // 6: nodejournal.v1.AppendEventsResponse
-	(*SequenceFailure)(nil),       // 7: nodejournal.v1.SequenceFailure
-	(*HeartbeatRequest)(nil),      // 8: nodejournal.v1.HeartbeatRequest
-	(*HeartbeatResponse)(nil),     // 9: nodejournal.v1.HeartbeatResponse
-	(*Event)(nil),                 // 10: nodejournal.v1.Event
-	(*SearchEventsRequest)(nil),   // 11: nodejournal.v1.SearchEventsRequest
-	(*SearchEventsResponse)(nil),  // 12: nodejournal.v1.SearchEventsResponse
-	(*GetEventRequest)(nil),       // 13: nodejournal.v1.GetEventRequest
-	(*GetEventResponse)(nil),      // 14: nodejournal.v1.GetEventResponse
-	(*Producer)(nil),              // 15: nodejournal.v1.Producer
-	(*ListProducersRequest)(nil),  // 16: nodejournal.v1.ListProducersRequest
-	(*ListProducersResponse)(nil), // 17: nodejournal.v1.ListProducersResponse
-	(*GetProducerRequest)(nil),    // 18: nodejournal.v1.GetProducerRequest
-	(*GetProducerResponse)(nil),   // 19: nodejournal.v1.GetProducerResponse
-	nil,                           // 20: nodejournal.v1.IncomingEvent.AttributesEntry
+	(Severity)(0),                 // 0: swarm_deploy.nodejournal.v1.Severity
+	(SortOrder)(0),                // 1: swarm_deploy.nodejournal.v1.SortOrder
+	(ProducerState)(0),            // 2: swarm_deploy.nodejournal.v1.ProducerState
+	(*ProducerMetadata)(nil),      // 3: swarm_deploy.nodejournal.v1.ProducerMetadata
+	(*IncomingEvent)(nil),         // 4: swarm_deploy.nodejournal.v1.IncomingEvent
+	(*AppendEventsRequest)(nil),   // 5: swarm_deploy.nodejournal.v1.AppendEventsRequest
+	(*AppendEventsResponse)(nil),  // 6: swarm_deploy.nodejournal.v1.AppendEventsResponse
+	(*SequenceFailure)(nil),       // 7: swarm_deploy.nodejournal.v1.SequenceFailure
+	(*HeartbeatRequest)(nil),      // 8: swarm_deploy.nodejournal.v1.HeartbeatRequest
+	(*HeartbeatResponse)(nil),     // 9: swarm_deploy.nodejournal.v1.HeartbeatResponse
+	(*Event)(nil),                 // 10: swarm_deploy.nodejournal.v1.Event
+	(*SearchEventsRequest)(nil),   // 11: swarm_deploy.nodejournal.v1.SearchEventsRequest
+	(*SearchEventsResponse)(nil),  // 12: swarm_deploy.nodejournal.v1.SearchEventsResponse
+	(*GetEventRequest)(nil),       // 13: swarm_deploy.nodejournal.v1.GetEventRequest
+	(*GetEventResponse)(nil),      // 14: swarm_deploy.nodejournal.v1.GetEventResponse
+	(*Producer)(nil),              // 15: swarm_deploy.nodejournal.v1.Producer
+	(*ListProducersRequest)(nil),  // 16: swarm_deploy.nodejournal.v1.ListProducersRequest
+	(*ListProducersResponse)(nil), // 17: swarm_deploy.nodejournal.v1.ListProducersResponse
+	(*GetProducerRequest)(nil),    // 18: swarm_deploy.nodejournal.v1.GetProducerRequest
+	(*GetProducerResponse)(nil),   // 19: swarm_deploy.nodejournal.v1.GetProducerResponse
+	nil,                           // 20: swarm_deploy.nodejournal.v1.IncomingEvent.AttributesEntry
 	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
 }
 var file_nodejournal_v1_journal_proto_depIdxs = []int32{
-	21, // 0: nodejournal.v1.IncomingEvent.occurred_at:type_name -> google.protobuf.Timestamp
-	20, // 1: nodejournal.v1.IncomingEvent.attributes:type_name -> nodejournal.v1.IncomingEvent.AttributesEntry
-	3,  // 2: nodejournal.v1.AppendEventsRequest.producer:type_name -> nodejournal.v1.ProducerMetadata
-	4,  // 3: nodejournal.v1.AppendEventsRequest.events:type_name -> nodejournal.v1.IncomingEvent
-	3,  // 4: nodejournal.v1.HeartbeatRequest.producer:type_name -> nodejournal.v1.ProducerMetadata
-	21, // 5: nodejournal.v1.HeartbeatResponse.server_time:type_name -> google.protobuf.Timestamp
-	21, // 6: nodejournal.v1.Event.received_at:type_name -> google.protobuf.Timestamp
-	4,  // 7: nodejournal.v1.Event.event:type_name -> nodejournal.v1.IncomingEvent
-	0,  // 8: nodejournal.v1.Event.severity:type_name -> nodejournal.v1.Severity
-	21, // 9: nodejournal.v1.SearchEventsRequest.from:type_name -> google.protobuf.Timestamp
-	21, // 10: nodejournal.v1.SearchEventsRequest.to:type_name -> google.protobuf.Timestamp
-	0,  // 11: nodejournal.v1.SearchEventsRequest.minimum_severity:type_name -> nodejournal.v1.Severity
-	1,  // 12: nodejournal.v1.SearchEventsRequest.sort_order:type_name -> nodejournal.v1.SortOrder
-	10, // 13: nodejournal.v1.SearchEventsResponse.events:type_name -> nodejournal.v1.Event
-	10, // 14: nodejournal.v1.GetEventResponse.event:type_name -> nodejournal.v1.Event
-	3,  // 15: nodejournal.v1.Producer.metadata:type_name -> nodejournal.v1.ProducerMetadata
-	21, // 16: nodejournal.v1.Producer.created_at:type_name -> google.protobuf.Timestamp
-	21, // 17: nodejournal.v1.Producer.last_seen_at:type_name -> google.protobuf.Timestamp
-	21, // 18: nodejournal.v1.Producer.last_occurred_at:type_name -> google.protobuf.Timestamp
-	2,  // 19: nodejournal.v1.Producer.state:type_name -> nodejournal.v1.ProducerState
-	2,  // 20: nodejournal.v1.ListProducersRequest.state:type_name -> nodejournal.v1.ProducerState
-	15, // 21: nodejournal.v1.ListProducersResponse.producers:type_name -> nodejournal.v1.Producer
-	15, // 22: nodejournal.v1.GetProducerResponse.producer:type_name -> nodejournal.v1.Producer
-	5,  // 23: nodejournal.v1.JournalWriteService.AppendEvents:input_type -> nodejournal.v1.AppendEventsRequest
-	8,  // 24: nodejournal.v1.JournalWriteService.Heartbeat:input_type -> nodejournal.v1.HeartbeatRequest
-	11, // 25: nodejournal.v1.JournalReadService.SearchEvents:input_type -> nodejournal.v1.SearchEventsRequest
-	13, // 26: nodejournal.v1.JournalReadService.GetEvent:input_type -> nodejournal.v1.GetEventRequest
-	16, // 27: nodejournal.v1.JournalReadService.ListProducers:input_type -> nodejournal.v1.ListProducersRequest
-	18, // 28: nodejournal.v1.JournalReadService.GetProducer:input_type -> nodejournal.v1.GetProducerRequest
-	6,  // 29: nodejournal.v1.JournalWriteService.AppendEvents:output_type -> nodejournal.v1.AppendEventsResponse
-	9,  // 30: nodejournal.v1.JournalWriteService.Heartbeat:output_type -> nodejournal.v1.HeartbeatResponse
-	12, // 31: nodejournal.v1.JournalReadService.SearchEvents:output_type -> nodejournal.v1.SearchEventsResponse
-	14, // 32: nodejournal.v1.JournalReadService.GetEvent:output_type -> nodejournal.v1.GetEventResponse
-	17, // 33: nodejournal.v1.JournalReadService.ListProducers:output_type -> nodejournal.v1.ListProducersResponse
-	19, // 34: nodejournal.v1.JournalReadService.GetProducer:output_type -> nodejournal.v1.GetProducerResponse
+	21, // 0: swarm_deploy.nodejournal.v1.IncomingEvent.occurred_at:type_name -> google.protobuf.Timestamp
+	20, // 1: swarm_deploy.nodejournal.v1.IncomingEvent.attributes:type_name -> swarm_deploy.nodejournal.v1.IncomingEvent.AttributesEntry
+	3,  // 2: swarm_deploy.nodejournal.v1.AppendEventsRequest.producer:type_name -> swarm_deploy.nodejournal.v1.ProducerMetadata
+	4,  // 3: swarm_deploy.nodejournal.v1.AppendEventsRequest.events:type_name -> swarm_deploy.nodejournal.v1.IncomingEvent
+	3,  // 4: swarm_deploy.nodejournal.v1.HeartbeatRequest.producer:type_name -> swarm_deploy.nodejournal.v1.ProducerMetadata
+	21, // 5: swarm_deploy.nodejournal.v1.HeartbeatResponse.server_time:type_name -> google.protobuf.Timestamp
+	21, // 6: swarm_deploy.nodejournal.v1.Event.received_at:type_name -> google.protobuf.Timestamp
+	4,  // 7: swarm_deploy.nodejournal.v1.Event.event:type_name -> swarm_deploy.nodejournal.v1.IncomingEvent
+	0,  // 8: swarm_deploy.nodejournal.v1.Event.severity:type_name -> swarm_deploy.nodejournal.v1.Severity
+	21, // 9: swarm_deploy.nodejournal.v1.SearchEventsRequest.from:type_name -> google.protobuf.Timestamp
+	21, // 10: swarm_deploy.nodejournal.v1.SearchEventsRequest.to:type_name -> google.protobuf.Timestamp
+	0,  // 11: swarm_deploy.nodejournal.v1.SearchEventsRequest.minimum_severity:type_name -> swarm_deploy.nodejournal.v1.Severity
+	1,  // 12: swarm_deploy.nodejournal.v1.SearchEventsRequest.sort_order:type_name -> swarm_deploy.nodejournal.v1.SortOrder
+	10, // 13: swarm_deploy.nodejournal.v1.SearchEventsResponse.events:type_name -> swarm_deploy.nodejournal.v1.Event
+	10, // 14: swarm_deploy.nodejournal.v1.GetEventResponse.event:type_name -> swarm_deploy.nodejournal.v1.Event
+	3,  // 15: swarm_deploy.nodejournal.v1.Producer.metadata:type_name -> swarm_deploy.nodejournal.v1.ProducerMetadata
+	21, // 16: swarm_deploy.nodejournal.v1.Producer.created_at:type_name -> google.protobuf.Timestamp
+	21, // 17: swarm_deploy.nodejournal.v1.Producer.last_seen_at:type_name -> google.protobuf.Timestamp
+	21, // 18: swarm_deploy.nodejournal.v1.Producer.last_occurred_at:type_name -> google.protobuf.Timestamp
+	2,  // 19: swarm_deploy.nodejournal.v1.Producer.state:type_name -> swarm_deploy.nodejournal.v1.ProducerState
+	2,  // 20: swarm_deploy.nodejournal.v1.ListProducersRequest.state:type_name -> swarm_deploy.nodejournal.v1.ProducerState
+	15, // 21: swarm_deploy.nodejournal.v1.ListProducersResponse.producers:type_name -> swarm_deploy.nodejournal.v1.Producer
+	15, // 22: swarm_deploy.nodejournal.v1.GetProducerResponse.producer:type_name -> swarm_deploy.nodejournal.v1.Producer
+	5,  // 23: swarm_deploy.nodejournal.v1.JournalWriteService.AppendEvents:input_type -> swarm_deploy.nodejournal.v1.AppendEventsRequest
+	8,  // 24: swarm_deploy.nodejournal.v1.JournalWriteService.Heartbeat:input_type -> swarm_deploy.nodejournal.v1.HeartbeatRequest
+	11, // 25: swarm_deploy.nodejournal.v1.JournalReadService.SearchEvents:input_type -> swarm_deploy.nodejournal.v1.SearchEventsRequest
+	13, // 26: swarm_deploy.nodejournal.v1.JournalReadService.GetEvent:input_type -> swarm_deploy.nodejournal.v1.GetEventRequest
+	16, // 27: swarm_deploy.nodejournal.v1.JournalReadService.ListProducers:input_type -> swarm_deploy.nodejournal.v1.ListProducersRequest
+	18, // 28: swarm_deploy.nodejournal.v1.JournalReadService.GetProducer:input_type -> swarm_deploy.nodejournal.v1.GetProducerRequest
+	6,  // 29: swarm_deploy.nodejournal.v1.JournalWriteService.AppendEvents:output_type -> swarm_deploy.nodejournal.v1.AppendEventsResponse
+	9,  // 30: swarm_deploy.nodejournal.v1.JournalWriteService.Heartbeat:output_type -> swarm_deploy.nodejournal.v1.HeartbeatResponse
+	12, // 31: swarm_deploy.nodejournal.v1.JournalReadService.SearchEvents:output_type -> swarm_deploy.nodejournal.v1.SearchEventsResponse
+	14, // 32: swarm_deploy.nodejournal.v1.JournalReadService.GetEvent:output_type -> swarm_deploy.nodejournal.v1.GetEventResponse
+	17, // 33: swarm_deploy.nodejournal.v1.JournalReadService.ListProducers:output_type -> swarm_deploy.nodejournal.v1.ListProducersResponse
+	19, // 34: swarm_deploy.nodejournal.v1.JournalReadService.GetProducer:output_type -> swarm_deploy.nodejournal.v1.GetProducerResponse
 	29, // [29:35] is the sub-list for method output_type
 	23, // [23:29] is the sub-list for method input_type
 	23, // [23:23] is the sub-list for extension type_name
