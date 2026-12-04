@@ -42,7 +42,7 @@ type scanner interface {
 	Scan(...any) error
 }
 
-func scanEvent(row scanner, raw bool) (journal.Event, error) {
+func scanEvent(row scanner) (journal.Event, error) {
 	var e journal.Event
 	var at, received int64
 	var stack, service, task, taskName, container, image sql.NullString
@@ -71,9 +71,6 @@ func scanEvent(row scanner, raw bool) (journal.Event, error) {
 		&image,
 		&e.ExitCode,
 		&attrs,
-	}
-	if raw {
-		dest = append(dest, &e.Raw)
 	}
 	if err := row.Scan(dest...); err != nil {
 		return e, mapNotFound(err)
@@ -108,12 +105,11 @@ func scanProducer(row scanner) (journal.Producer, error) {
 	return p, nil
 }
 func (s *Store) GetEvent(ctx context.Context, id string) (journal.Event, error) {
-	cols := append(append([]any{}, eventColumns...), "raw")
-	q, a, err := dialect.From("events").Select(cols...).Where(goqu.Ex{"id": id}).Prepared(true).ToSQL()
+	q, a, err := dialect.From("events").Select(eventColumns...).Where(goqu.Ex{"id": id}).Prepared(true).ToSQL()
 	if err != nil {
 		return journal.Event{}, err
 	}
-	return scanEvent(s.read.QueryRowContext(ctx, q, a...), true)
+	return scanEvent(s.read.QueryRowContext(ctx, q, a...))
 }
 func (s *Store) GetProducer(ctx context.Context, id string) (journal.Producer, error) {
 	q, a, err := dialect.From("producers").Select(producerColumns...).Where(goqu.Ex{"id": id}).Prepared(true).ToSQL()
@@ -167,7 +163,7 @@ func (s *Store) Search(ctx context.Context, f journal.Search) ([]journal.Event, 
 	defer func() { _ = rows.Close() }()
 	result := []journal.Event{}
 	for rows.Next() {
-		e, err := scanEvent(rows, false)
+		e, err := scanEvent(rows)
 		if err != nil {
 			return nil, err
 		}

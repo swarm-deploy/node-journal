@@ -103,7 +103,6 @@ func eventProto(e journal.Event) *pb.Event {
 			Image:       e.Image,
 			ExitCode:    e.ExitCode,
 			Attributes:  e.Attributes,
-			Raw:         e.Raw,
 		},
 		Severity:       pb.Severity(e.Severity),
 		SeverityReason: e.SeverityReason,

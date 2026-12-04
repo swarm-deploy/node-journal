@@ -44,8 +44,6 @@ message IncomingEvent {
   string image = 14;
   optional int32 exit_code = 15;
   map<string, string> attributes = 16;
-  // Optional UTF-8 JSON. Omitted from search results.
-  optional bytes raw = 17;
 }
 message AppendEventsRequest {
   ProducerMetadata producer = 1;

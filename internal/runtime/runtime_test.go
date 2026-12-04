@@ -94,7 +94,6 @@ func request(count int) *pb.AppendEventsRequest {
 			Action:      "start",
 			StackName:   "app",
 			ServiceName: "web",
-			Raw:         []byte(`{"secret":"raw"}`),
 		})
 	}
 	return r
@@ -136,11 +135,10 @@ func TestGRPCDeliveryReadAndErrors(t *testing.T) {
 		event := page.Events[0]
 		assert.False(t, ids[event.Id])
 		ids[event.Id] = true
-		assert.Empty(t, event.Event.Raw)
 		assert.Equal(t, "docker-events/v1", event.Classifier)
 		full, err := read.GetEvent(ctx, &pb.GetEventRequest{Id: event.Id})
 		require.NoError(t, err)
-		assert.JSONEq(t, string(r.Events[0].Raw), string(full.Event.Event.Raw))
+		assert.Equal(t, event.Id, full.Event.Id)
 		if page.NextPageToken == "" {
 			break
 		}
@@ -159,7 +157,7 @@ func TestGRPCDeliveryReadAndErrors(t *testing.T) {
 	_, err = write.AppendEvents(ctx, request(501))
 	assert.Equal(t, codes.InvalidArgument, status.Code(err))
 	large := request(1)
-	large.Events[0].Raw = []byte(`"` + strings.Repeat("x", 2097152) + `"`)
+	large.Events[0].Attributes = map[string]string{"payload": strings.Repeat("x", 2097152)}
 	_, err = write.AppendEvents(ctx, large)
 	assert.Equal(t, codes.ResourceExhausted, status.Code(err))
 	malformed := request(1)

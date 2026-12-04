@@ -100,7 +100,6 @@ func (w *Writer) Append(ctx context.Context, p journal.ProducerMetadata, events 
 	// The queue owns its data even if the caller's context expires before execution.
 	prepared := make([]journal.Event, len(events))
 	for i, in := range events {
-		in.Raw = append([]byte(nil), in.Raw...)
 		attrs := make(map[string]string, len(in.Attributes))
 		for k, v := range in.Attributes {
 			attrs[k] = v

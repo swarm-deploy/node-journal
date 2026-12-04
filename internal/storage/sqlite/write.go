@@ -50,10 +50,6 @@ func eventRecord(e journal.Event) (goqu.Record, error) {
 	if err != nil {
 		return nil, err
 	}
-	var raw any
-	if len(e.Raw) > 0 {
-		raw = e.Raw
-	}
 	return goqu.Record{
 		"id":              e.ID,
 		"producer_id":     e.ProducerID,
@@ -78,7 +74,6 @@ func eventRecord(e journal.Event) (goqu.Record, error) {
 		"image":           nullable(e.Image),
 		"exit_code":       e.ExitCode,
 		"attributes":      string(b),
-		"raw":             raw,
 	}, nil
 }
 func (s *Store) Append(ctx context.Context, p journal.ProducerMetadata, events []journal.Event, now time.Time) (journal.AppendResult, error) {

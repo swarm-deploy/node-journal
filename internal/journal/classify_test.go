@@ -67,8 +67,6 @@ func TestValidation(t *testing.T) {
 		{"source", func(e *IncomingEvent) { e.Source = "docker_journal" }},
 		{"object", func(e *IncomingEvent) { e.ObjectType = "node" }},
 		{"timestamp", func(e *IncomingEvent) { e.OccurredAt = time.Time{} }},
-		{"raw JSON", func(e *IncomingEvent) { e.Raw = []byte("invalid") }},
-		{"empty raw JSON", func(e *IncomingEvent) { e.Raw = []byte{} }},
 		{"scope", func(e *IncomingEvent) { e.Scope = "" }},
 		{"action", func(e *IncomingEvent) { e.Action = "" }},
 	} {

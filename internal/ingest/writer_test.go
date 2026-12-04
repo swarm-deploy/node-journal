@@ -131,7 +131,7 @@ func TestApplicationLimits(t *testing.T) {
 	_, err = w.Append(t.Context(), p, incoming(1, 1), 2097153)
 	require.Error(t, err)
 	es := incoming(1, 1)
-	es[0].Raw = []byte(`"` + strings.Repeat("a", 2097152) + `"`)
+	es[0].Attributes = map[string]string{"payload": strings.Repeat("a", 2097152)}
 	_, err = w.Append(t.Context(), p, es, 1)
 	require.Error(t, err)
 }
