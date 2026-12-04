@@ -1,0 +1,6 @@
+.git
+.ai
+.tools
+bin
+*.sqlite*
+coverage.out

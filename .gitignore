@@ -1,0 +1,6 @@
+.tools/
+bin/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+coverage.out
