@@ -27,7 +27,7 @@ jobs:
         id: detect
         shell: bash
         run: |
-          if [[ -f go.mod ]]; then
+          if [[ -f go.mod ]] && find . -type f -name '*.go' -not -path './.git/*' -print -quit | grep -q .; then
             echo "go=true" >> "$GITHUB_OUTPUT"
           else
             echo "go=false" >> "$GITHUB_OUTPUT"
