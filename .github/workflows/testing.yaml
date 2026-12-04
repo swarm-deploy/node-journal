@@ -53,6 +53,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/grpc-api/go.sum
 
       - name: Run linter
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
@@ -75,15 +78,35 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/grpc-api/go.sum
+
+      - name: Set up Protoc
+        uses: arduino/setup-protoc@c65c819552d16ad3c9b72d9dfd5ba5237b9c906b # v3.0.0
+        with:
+          version: "36.2"
+          repo-token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Download dependencies
-        run: go mod download
+        run: |
+          go mod download
+          (cd pkg/grpc-api && go mod download)
+
+      - name: Verify generated code
+        run: |
+          make generate
+          git diff --exit-code
 
       - name: Run tests
-        run: go test -race -count=1 ./...
+        run: |
+          go test -race -count=1 ./...
+          (cd pkg/grpc-api && go test -race -count=1 ./...)
 
       - name: Run vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          (cd pkg/grpc-api && go vet ./...)
 
   docker-build:
     name: Docker build

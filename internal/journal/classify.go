@@ -1,0 +1,65 @@
+package journal
+
+import "strings"
+
+// Classify assigns technical severity without consulting deployment state.
+func Classify(e IncomingEvent) (int, string) {
+	if e.Source != "docker_events" {
+		return Info, "unclassified_event"
+	}
+	switch e.ObjectType {
+	case "container":
+		switch e.Action {
+		case "create", "start", "stop", "destroy":
+			return Info, "container_lifecycle"
+		case "health_status":
+			switch e.Attributes["health_status"] {
+			case "healthy":
+				return Info, "container_healthy"
+			case "unhealthy":
+				return Warning, "container_unhealthy"
+			}
+		case "restart":
+			return Warning, "container_restarted"
+		case "die":
+			if e.ExitCode == nil {
+				return Warning, "container_exit_code_unknown"
+			}
+			if *e.ExitCode == 0 {
+				return Info, "container_exited"
+			}
+			return Error, "container_exit_non_zero"
+		case "oom":
+			return Error, "container_oom"
+		case "kill":
+			switch strings.ToUpper(e.Attributes["signal"]) {
+			case "15", "TERM", "SIGTERM":
+				return Info, "container_terminated"
+			case "9", "KILL", "SIGKILL":
+				return Warning, "container_force_killed"
+			}
+		}
+	case "network":
+		switch e.Action {
+		case "create", "destroy", "connect", "disconnect":
+			return Info, "network_event"
+		}
+	case "volume":
+		switch e.Action {
+		case "create", "destroy", "mount", "unmount":
+			return Info, "volume_event"
+		}
+	case "daemon":
+		if e.Action == "reload" {
+			return Info, "daemon_reloaded"
+		}
+	case "collector":
+		switch e.Action {
+		case "gap_detected":
+			return Error, "event_history_gap"
+		case "spool_overflow":
+			return Critical, "event_spool_overflow"
+		}
+	}
+	return Info, "unclassified_event"
+}
