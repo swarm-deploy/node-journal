@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"strconv"
 
 	"github.com/dustin/go-humanize"
 	"go.yaml.in/yaml/v3"
@@ -24,7 +23,7 @@ func (s *ByteSize) UnmarshalYAML(node *yaml.Node) error {
 		err   error
 	)
 	if node.Tag == "!!int" {
-		value, err = strconv.ParseUint(node.Value, 10, 64)
+		err = node.Decode(&value)
 	} else {
 		value, err = humanize.ParseBytes(node.Value)
 	}

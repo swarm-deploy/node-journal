@@ -30,6 +30,28 @@ func TestDefaultsAndYAML(t *testing.T) {
 	require.NoError(t, err)
 	assert.EqualValues(t, 2<<30, c.Database.MaxSize.Value)
 }
+func TestDatabaseMaxSizeYAML(t *testing.T) {
+	for _, tc := range []struct {
+		input string
+		want  uint64
+	}{
+		{"2147483648", 2 << 30},
+		{"2_147_483_648", 2 << 30},
+		{"0x80000000", 2 << 30},
+		{"01000000", 262144},
+		{"0o1000000", 262144},
+		{"2GiB", 2 << 30},
+		{"2GB", 2_000_000_000},
+		{"'2147483648'", 2 << 30},
+	} {
+		t.Run(tc.input, func(t *testing.T) {
+			c, err := Load(strings.NewReader("database:\n  max_size: " + tc.input + "\n"))
+			require.NoError(t, err)
+			assert.Equal(t, tc.want, c.Database.MaxSize.Value)
+		})
+	}
+}
+
 func TestInvalidConfig(t *testing.T) {
 	for _, input := range []string{
 		"unknown: value",
@@ -45,6 +67,8 @@ func TestInvalidConfig(t *testing.T) {
 		"database:\n  dsn: ':memory:'",
 		"database:\n  max_size: 0",
 		"database:\n  max_size: -1",
+		"database:\n  max_size: -0x1",
+		"database:\n  max_size: 18446744073709551616",
 		"database:\n  max_size: invalid",
 		"database:\n  max_size: {}",
 		"grpc:\n  address: invalid",
