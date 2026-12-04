@@ -39,10 +39,11 @@ func TestClassify(t *testing.T) {
 		{"volume destroy", "volume", "destroy", "", "", nil, Info, "volume_event"},
 		{"volume mount", "volume", "mount", "", "", nil, Info, "volume_event"},
 		{"volume unmount", "volume", "unmount", "", "", nil, Info, "volume_event"},
+		{"image pull", "image", "pull", "", "", nil, Info, "image_pulled"},
 		{"reload", "daemon", "reload", "", "", nil, Info, "daemon_reloaded"},
 		{"gap", "collector", "gap_detected", "", "", nil, Error, "event_history_gap"},
 		{"overflow", "collector", "spool_overflow", "", "", nil, Critical, "event_spool_overflow"},
-		{"unknown", "image", "pull", "", "", nil, Info, "unclassified_event"},
+		{"unknown image action", "image", "tag", "", "", nil, Info, "unclassified_event"},
 		{"unknown health", "container", "health_status", "health_status", "starting", nil, Info, "unclassified_event"},
 	}
 	for _, tc := range cases {

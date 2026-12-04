@@ -49,6 +49,10 @@ func Classify(e IncomingEvent) (int, string) {
 		case "create", "destroy", "mount", "unmount":
 			return Info, "volume_event"
 		}
+	case "image":
+		if e.Action == "pull" {
+			return Info, "image_pulled"
+		}
 	case "daemon":
 		if e.Action == "reload" {
 			return Info, "daemon_reloaded"

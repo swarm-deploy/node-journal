@@ -189,6 +189,7 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | container kill | `attributes.signal=SIGKILL` / KILL / 9 | 20 warning | container_force_killed |
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
+| image pull | Always | 10 info | image_pulled |
 | daemon reload | Always | 10 info | daemon_reloaded |
 | collector gap_detected | Always | 30 error | event_history_gap |
 | collector spool_overflow | Always | 40 critical | event_spool_overflow |
