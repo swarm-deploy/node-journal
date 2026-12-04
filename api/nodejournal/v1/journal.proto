@@ -3,7 +3,7 @@ package nodejournal.v1;
 
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/swarm-deploy/node-journal/gen/nodejournal/v1;nodejournalv1";
+option go_package = "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1;nodejournalv1";
 
 // Internal trusted-network API. Producer identity is not authentication.
 service JournalWriteService {

@@ -20,7 +20,7 @@ generate: .tools/buf .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockg
 	go generate ./internal/journal
 
 generated-check: generate
-	git diff --exit-code -- gen internal/journal/journalmock
+	git diff --exit-code -- pkg/grpc-api internal/journal/journalmock
 
 proto-check: .tools/buf
 	buf lint
@@ -31,12 +31,14 @@ proto-check: .tools/buf
 
 test:
 	go test ./...
+	cd pkg/grpc-api && go test ./...
 
 lint: .tools/golangci-lint
 	golangci-lint run --timeout=10m
 
 check: proto-check generated-check test lint
 	go vet ./...
+	cd pkg/grpc-api && go vet ./...
 
 build:
 	CGO_ENABLED=0 go build -trimpath -o bin/node-journal ./cmd/node-journal

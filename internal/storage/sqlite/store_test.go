@@ -56,6 +56,9 @@ func events(p journal.ProducerMetadata, at time.Time, count int) []journal.Event
 func TestMigrationsConstraintsAndAtomicity(t *testing.T) {
 	s := openTest(t)
 	ctx := t.Context()
+	version, err := schemaVersion(ctx, s.read)
+	require.NoError(t, err)
+	assert.EqualValues(t, 1, version)
 	p := producer()
 	now := time.Now().UTC()
 	es := events(p, now, 2)
@@ -66,7 +69,7 @@ func TestMigrationsConstraintsAndAtomicity(t *testing.T) {
 	zero := int32(0)
 	es[0].ExitCode = &zero
 	es[1].Severity = 99
-	_, err := s.Append(ctx, p, es, now)
+	_, err = s.Append(ctx, p, es, now)
 	require.Error(t, err)
 	_, err = s.GetProducer(ctx, p.ID)
 	assert.ErrorIs(t, err, journal.ErrNotFound)

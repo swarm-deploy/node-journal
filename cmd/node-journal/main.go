@@ -22,17 +22,17 @@ func run() int {
 	defer stop()
 	file, err := os.Open(*path)
 	if err != nil {
-		log.ErrorContext(ctx, "cannot open configuration")
+		log.ErrorContext(ctx, "cannot open configuration", "error", err)
 		return 1
 	}
 	c, err := config.Load(file)
 	_ = file.Close()
 	if err != nil {
-		log.ErrorContext(ctx, "invalid configuration")
+		log.ErrorContext(ctx, "invalid configuration", "error", err)
 		return 1
 	}
 	if err = app.Run(ctx, c, log); err != nil {
-		log.ErrorContext(ctx, "node journal failed")
+		log.ErrorContext(ctx, "node journal failed", "error", err)
 		return 1
 	}
 	return 0

@@ -34,7 +34,7 @@ func (r *Retention) Run(ctx context.Context) {
 			return
 		case now := <-ticker.C:
 			if err := r.Cleanup(ctx, now); err != nil && !errors.Is(err, context.Canceled) {
-				r.log.ErrorContext(ctx, "retention cleanup failed")
+				r.log.ErrorContext(ctx, "retention cleanup failed", "error", err)
 			}
 		}
 	}

@@ -57,14 +57,16 @@ Packages follow the Model Repository pattern:
 
 - `internal/journal`: domain models, concrete severity classifier, validation,
   storage-independent read/write repository contracts.
-- `internal/storage/sqlite`: embedded migrations, transactions, prepared goqu
-  queries, and independent database handles.
+- `internal/storage/sqlite`: transactions, prepared goqu queries, Goose execution,
+  and independent database handles.
+- `migrations/sqlite`: root-level embedded Goose migrations.
 - `internal/ingest`: bounded writer queue and retention scheduling.
 - `internal/transport/grpc`: protobuf conversion, status mapping, query validation,
   cursor handling, and response size bounds.
 - `internal/config`, `internal/observability`, `internal/runtime`: YAML settings,
   per-process collectors, and read/write composition.
-- `api/nodejournal/v1` and `gen/nodejournal/v1`: public schema and generated Go code.
+- `api/nodejournal/v1`: public protobuf schema.
+- `pkg/grpc-api`: standalone Go module containing generated clients and servers.
 
 **SQLite's supported production topology is `mode: all` with one replica and a
 local persistent volume.** The read/write modes establish separate runtime
@@ -87,7 +89,10 @@ No partitions, automatic full VACUUM, or PostgreSQL support are implemented.
 ## gRPC contracts
 
 The versioned contract is [`nodejournal.v1`](api/nodejournal/v1/journal.proto).
-Generated clients are committed in `gen/nodejournal/v1`.
+Generated clients are committed in the independent
+`github.com/swarm-deploy/node-journal/pkg/grpc-api` module. Consumers import
+`github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1` without taking
+a dependency on the service implementation module.
 
 ### Write API
 
@@ -227,6 +232,9 @@ Each deletion commits at most `batch_size` rows and re-enters the shared queue,
 giving already queued ingestion work a turn. A full queue defers cleanup until
 the next interval. Cancellation stops scheduling and in-progress database work.
 Database file size may not shrink after deletion; freed pages are reused.
+SQLite migrations live in `migrations/sqlite`, are embedded into the binary, and
+are applied by Goose before write/all mode begins serving. Read mode never applies
+migrations and rejects a database whose Goose schema version is unsupported.
 
 ## Observability
 
@@ -259,7 +267,9 @@ make generate       # protobuf and gomock output, committed to Git
 git diff --exit-code
 make check          # contracts, generated drift, tests, lint, vet
 go test -race -count=1 ./...
+(cd pkg/grpc-api && go test -race -count=1 ./...)
 go vet ./...
+(cd pkg/grpc-api && go vet ./...)
 make build
 docker build -t node-journal:local .
 ```

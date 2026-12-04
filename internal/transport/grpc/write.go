@@ -7,10 +7,10 @@ import (
 	"log/slog"
 	"time"
 
-	pb "github.com/swarm-deploy/node-journal/gen/nodejournal/v1"
 	"github.com/swarm-deploy/node-journal/internal/ingest"
 	"github.com/swarm-deploy/node-journal/internal/journal"
 	"github.com/swarm-deploy/node-journal/internal/observability"
+	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	ggrpc "google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
@@ -111,7 +111,7 @@ func Interceptor(log *slog.Logger, m *observability.Metrics, maxBytes int) ggrpc
 		if _, ok := status.FromError(err); ok {
 			return nil, err
 		}
-		log.ErrorContext(ctx, "journal request failed", "method", info.FullMethod)
+		log.ErrorContext(ctx, "journal request failed", "method", info.FullMethod, "error", err)
 		return nil, status.Error(codes.Internal, "journal operation failed")
 	}
 }

@@ -1,7 +1,8 @@
 FROM golang:1.27.4-bookworm AS build
 WORKDIR /src
 COPY go.mod go.sum ./
-RUN go mod download
+COPY pkg/grpc-api/go.mod pkg/grpc-api/go.sum ./pkg/grpc-api/
+RUN go mod download && cd pkg/grpc-api && go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/node-journal ./cmd/node-journal
 RUN mkdir -p /data && chown 65532:65532 /data

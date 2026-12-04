@@ -1,8 +1,8 @@
 version: v2
 plugins:
   - local: .tools/protoc-gen-go
-    out: gen
+    out: pkg/grpc-api
     opt: paths=source_relative
   - local: .tools/protoc-gen-go-grpc
-    out: gen
+    out: pkg/grpc-api
     opt: paths=source_relative

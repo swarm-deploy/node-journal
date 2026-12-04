@@ -16,7 +16,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	pb "github.com/swarm-deploy/node-journal/gen/nodejournal/v1"
+	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"

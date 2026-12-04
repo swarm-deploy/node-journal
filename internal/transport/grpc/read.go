@@ -11,8 +11,8 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	pb "github.com/swarm-deploy/node-journal/gen/nodejournal/v1"
 	"github.com/swarm-deploy/node-journal/internal/journal"
+	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

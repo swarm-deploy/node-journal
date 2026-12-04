@@ -11,13 +11,13 @@ import (
 	"time"
 
 	"github.com/prometheus/client_golang/prometheus/promhttp"
-	pb "github.com/swarm-deploy/node-journal/gen/nodejournal/v1"
 	"github.com/swarm-deploy/node-journal/internal/config"
 	"github.com/swarm-deploy/node-journal/internal/ingest"
 	"github.com/swarm-deploy/node-journal/internal/journal"
 	"github.com/swarm-deploy/node-journal/internal/observability"
 	"github.com/swarm-deploy/node-journal/internal/storage/sqlite"
 	transport "github.com/swarm-deploy/node-journal/internal/transport/grpc"
+	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
@@ -150,7 +150,7 @@ func observeStorage(ctx context.Context, repo journal.ReadRepository, m *observa
 			m.Oldest.Set(oldest)
 			m.DatabaseSize.Set(float64(stats.Bytes))
 		} else if ctx.Err() == nil {
-			log.ErrorContext(ctx, "storage metrics collection failed")
+			log.ErrorContext(ctx, "storage metrics collection failed", "error", err)
 		}
 		select {
 		case <-ctx.Done():

@@ -4,7 +4,6 @@ package sqlite
 import (
 	"context"
 	"database/sql"
-	_ "embed"
 	"errors"
 	"fmt"
 	"net/url"
@@ -14,12 +13,12 @@ import (
 
 	"github.com/doug-martin/goqu/v9"
 	_ "github.com/doug-martin/goqu/v9/dialect/sqlite3"
+	"github.com/pressly/goose/v3"
 	"github.com/swarm-deploy/node-journal/internal/journal"
+	sqlitemigrations "github.com/swarm-deploy/node-journal/migrations/sqlite"
 	_ "modernc.org/sqlite"
 )
 
-//go:embed migrations/001_initial.sql
-var initialMigration string
 var dialect = goqu.Dialect("sqlite3")
 
 // Store encapsulates all database access. Its write methods require one coordinator.
@@ -67,12 +66,12 @@ func Open(ctx context.Context, path string, writable bool) (*Store, error) {
 	}
 	s.read.SetMaxOpenConns(8)
 	s.read.SetMaxIdleConns(8)
-	var version int
-	if err = s.read.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+	version, versionErr := schemaVersion(ctx, s.read)
+	if versionErr != nil {
 		_ = s.Close()
-		return nil, err
+		return nil, fmt.Errorf("read schema version: %w", versionErr)
 	}
-	if version != 1 {
+	if version != sqlitemigrations.Version {
 		_ = s.Close()
 		return nil, fmt.Errorf("unsupported schema version %d; initialize with mode=all or write", version)
 	}
@@ -86,25 +85,38 @@ func (s *Store) migrate(ctx context.Context) error {
 	if mode != "wal" {
 		return fmt.Errorf("SQLite WAL mode unavailable")
 	}
-	tx, err := s.write.BeginTx(ctx, nil)
+	provider, err := goose.NewProvider(goose.DialectSQLite3, s.write, sqlitemigrations.FS)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = tx.Rollback() }()
-	var version int
-	if err = tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
-		return err
+	if _, err = provider.Up(ctx); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
 	}
-	switch version {
-	case 0:
-		if _, err = tx.ExecContext(ctx, initialMigration); err != nil {
-			return fmt.Errorf("migration: %w", err)
-		}
-	case 1:
-	default:
+	version, err := provider.GetDBVersion(ctx)
+	if err != nil {
+		return fmt.Errorf("read migrated schema version: %w", err)
+	}
+	if version != sqlitemigrations.Version {
 		return fmt.Errorf("unsupported schema version %d", version)
 	}
-	return tx.Commit()
+	return nil
+}
+func schemaVersion(ctx context.Context, db *sql.DB) (int64, error) {
+	query, args, err := dialect.From("goose_db_version").
+		Select("version_id").
+		Where(goqu.Ex{"is_applied": true}).
+		Order(goqu.C("id").Desc()).
+		Limit(1).
+		Prepared(true).
+		ToSQL()
+	if err != nil {
+		return 0, err
+	}
+	var version int64
+	if err = db.QueryRowContext(ctx, query, args...).Scan(&version); err != nil {
+		return 0, err
+	}
+	return version, nil
 }
 func (s *Store) Close() error {
 	var a, b error

@@ -96,6 +96,7 @@ func (w *Writer) Append(ctx context.Context, p journal.ProducerMetadata, events 
 	if err := journal.ValidateBatch(p, events, w.limits.MaxBatchEvents, w.limits.MaxRequestBytes, wireBytes); err != nil {
 		return journal.AppendResult{}, err
 	}
+	receivedAt := time.Now().UTC()
 	// The queue owns its data even if the caller's context expires before execution.
 	prepared := make([]journal.Event, len(events))
 	for i, in := range events {
@@ -118,13 +119,11 @@ func (w *Writer) Append(ctx context.Context, p journal.ProducerMetadata, events 
 			Severity:       severity,
 			SeverityReason: reason,
 			Classifier:     journal.Classifier,
+			ReceivedAt:     receivedAt,
 		}
 	}
 	value, err := w.submit(ctx, func(ctx context.Context) (any, error) {
 		now := time.Now().UTC()
-		for i := range prepared {
-			prepared[i].ReceivedAt = now
-		}
 		r, err := w.repo.Append(ctx, p, prepared, now)
 		if err == nil {
 			w.metrics.Ingested.Add(float64(r.Ingested))

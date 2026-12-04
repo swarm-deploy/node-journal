@@ -1,3 +1,4 @@
+-- +goose Up
 CREATE TABLE producers (
  id TEXT PRIMARY KEY NOT NULL CHECK (length(id) = 36),
  node_id TEXT NOT NULL CHECK (length(node_id) > 0),
@@ -46,4 +47,7 @@ CREATE INDEX events_container ON events (container_id, occurred_at DESC) WHERE c
 CREATE INDEX events_object_action ON events (object_type, action, occurred_at DESC);
 CREATE INDEX producers_node ON producers (node_id, id);
 CREATE INDEX producers_seen ON producers (last_seen_at, id);
-PRAGMA user_version = 1;
+
+-- +goose Down
+DROP TABLE events;
+DROP TABLE producers;

@@ -53,6 +53,9 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/grpc-api/go.sum
 
       - name: Run linter
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
@@ -75,9 +78,14 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+          cache-dependency-path: |
+            go.sum
+            pkg/grpc-api/go.sum
 
       - name: Download dependencies
-        run: go mod download
+        run: |
+          go mod download
+          (cd pkg/grpc-api && go mod download)
 
       - name: Fetch contract baseline
         run: git fetch origin main:refs/remotes/origin/main --depth=1
@@ -89,10 +97,14 @@ jobs:
           make proto-check
 
       - name: Run tests
-        run: go test -race -count=1 ./...
+        run: |
+          go test -race -count=1 ./...
+          (cd pkg/grpc-api && go test -race -count=1 ./...)
 
       - name: Run vet
-        run: go vet ./...
+        run: |
+          go vet ./...
+          (cd pkg/grpc-api && go vet ./...)
 
   docker-build:
     name: Docker build

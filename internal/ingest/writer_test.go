@@ -266,3 +266,37 @@ func TestCanceledQueuedOperationIsNotWritten(t *testing.T) {
 	close(release)
 	require.NoError(t, <-first)
 }
+
+func TestReceivedAtIsCapturedBeforeQueueWait(t *testing.T) {
+	repo := journalmock.NewMockWriteRepository(gomock.NewController(t))
+	m := observability.NewMetrics(true)
+	w := NewWriter(repo, config.Defaults().Ingest, m)
+	defer func() { require.NoError(t, w.Close(context.Background())) }()
+
+	entered, release := make(chan struct{}), make(chan struct{})
+	repo.EXPECT().Heartbeat(gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(context.Context, journal.ProducerMetadata, time.Time) (journal.Producer, error) {
+		close(entered)
+		<-release
+		return journal.Producer{}, nil
+	})
+
+	var receivedAt time.Time
+	repo.EXPECT().Append(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).DoAndReturn(func(_ context.Context, _ journal.ProducerMetadata, events []journal.Event, _ time.Time) (journal.AppendResult, error) {
+		receivedAt = events[0].ReceivedAt
+		return journal.AppendResult{Acknowledged: 1, Ingested: 1}, nil
+	})
+
+	first := make(chan error, 1)
+	go func() { _, err := w.Heartbeat(t.Context(), testProducer()); first <- err }()
+	<-entered
+
+	appended := make(chan error, 1)
+	go func() { _, err := w.Append(t.Context(), testProducer(), incoming(1, 1), 100); appended <- err }()
+	require.Eventually(t, func() bool { return testutil.ToFloat64(m.QueueDepth) == 1 }, time.Second, time.Millisecond)
+	releasedAt := time.Now().UTC()
+	close(release)
+
+	require.NoError(t, <-first)
+	require.NoError(t, <-appended)
+	assert.True(t, receivedAt.Before(releasedAt), "received_at must be captured before the queued operation starts")
+}

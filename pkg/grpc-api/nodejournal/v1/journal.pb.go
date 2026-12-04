@@ -1512,7 +1512,7 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\fSearchEvents\x12#.nodejournal.v1.SearchEventsRequest\x1a$.nodejournal.v1.SearchEventsResponse\x12M\n" +
 	"\bGetEvent\x12\x1f.nodejournal.v1.GetEventRequest\x1a .nodejournal.v1.GetEventResponse\x12\\\n" +
 	"\rListProducers\x12$.nodejournal.v1.ListProducersRequest\x1a%.nodejournal.v1.ListProducersResponse\x12V\n" +
-	"\vGetProducer\x12\".nodejournal.v1.GetProducerRequest\x1a#.nodejournal.v1.GetProducerResponseBGZEgithub.com/swarm-deploy/node-journal/gen/nodejournal/v1;nodejournalv1b\x06proto3"
+	"\vGetProducer\x12\".nodejournal.v1.GetProducerRequest\x1a#.nodejournal.v1.GetProducerResponseBPZNgithub.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1;nodejournalv1b\x06proto3"
 
 var (
 	file_nodejournal_v1_journal_proto_rawDescOnce sync.Once
