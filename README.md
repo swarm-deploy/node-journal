@@ -219,12 +219,12 @@ ingest:
 producers:
   stale_after: 2m
 retention:
-  period: 30d
+  period: 720h
   cleanup_interval: 1h
   batch_size: 1000
 ```
 
-Durations support Go notation and an integer day suffix (`30d` = 720 hours).
+Durations use Go notation (`720h` = 30 days) through `specw.Duration`.
 `period: 0` disables retention. Every cleanup interval, retention deletes events
 with `occurred_at` strictly before the cutoff, equally for all severities. Events
 exactly at the cutoff survive. Backfilled old events may expire on the next run.
@@ -262,10 +262,10 @@ Metrics have no producer/node/payload labels.
 ## Development and verification
 
 ```sh
-make tools          # pinned, local .tools binaries; no system protoc needed
+make tools          # pinned Go generators; protoc 36.2 must be installed
 make generate       # protobuf and gomock output, committed to Git
 git diff --exit-code
-make check          # contracts, generated drift, tests, lint, vet
+make check          # generated drift, tests, lint, vet
 go test -race -count=1 ./...
 (cd pkg/grpc-api && go test -race -count=1 ./...)
 go vet ./...
@@ -274,10 +274,9 @@ make build
 docker build -t node-journal:local .
 ```
 
-Buf performs protobuf lint/format checks and FILE-level breaking checks against
-`origin/main` once it contains the initial contract. CI fetches that baseline,
-regenerates committed Go code, and rejects drift. Generator versions are pinned
-in the Makefile. Tests use real temporary SQLite files and gRPC transports;
+CI installs protoc 36.2, regenerates committed Go code, and rejects drift.
+Go generator versions are pinned in the Makefile. Tests use real temporary SQLite
+files and gRPC transports;
 dependency-controlled queue/commit tests use generated gomock repositories.
 
 This version intentionally excludes PostgreSQL, partitions, read replicas,

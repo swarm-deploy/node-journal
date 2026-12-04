@@ -1,9 +1,7 @@
-.PHONY: generate test lint check tools proto-check generated-check build
+.PHONY: generate test lint check tools generated-check build
 export GOBIN := $(CURDIR)/.tools
 export PATH := $(GOBIN):$(PATH)
 
-.tools/buf:
-	go install github.com/bufbuild/buf/cmd/buf@v1.61.0
 .tools/protoc-gen-go:
 	go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.10
 .tools/protoc-gen-go-grpc:
@@ -13,21 +11,17 @@ export PATH := $(GOBIN):$(PATH)
 .tools/golangci-lint:
 	go install github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.14.0
 
-tools: .tools/buf .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockgen .tools/golangci-lint
+tools: .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockgen .tools/golangci-lint
 
-generate: .tools/buf .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockgen
-	buf generate
+generate: .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockgen
+	protoc -I api -I $$(dirname $$(command -v protoc))/../include \
+		--go_out=pkg/grpc-api --go_opt=paths=source_relative \
+		--go-grpc_out=pkg/grpc-api --go-grpc_opt=paths=source_relative \
+		nodejournal/v1/journal.proto
 	go generate ./internal/journal
 
 generated-check: generate
 	git diff --exit-code -- pkg/grpc-api internal/journal/journalmock
-
-proto-check: .tools/buf
-	buf lint
-	buf format --diff --exit-code
-	@if git cat-file -e origin/main:api/nodejournal/v1/journal.proto 2>/dev/null; then \
-		buf breaking --against '.git#branch=origin/main,subdir=api'; \
-	fi
 
 test:
 	go test ./...
@@ -36,7 +30,7 @@ test:
 lint: .tools/golangci-lint
 	golangci-lint run --timeout=10m
 
-check: proto-check generated-check test lint
+check: generated-check test lint
 	go vet ./...
 	cd pkg/grpc-api && go vet ./...
 

@@ -14,6 +14,6 @@ ingest:
 producers:
   stale_after: 2m
 retention:
-  period: 30d
+  period: 720h
   cleanup_interval: 1h
   batch_size: 1000

@@ -34,7 +34,7 @@ func NewGRPCServer(c config.Config, repo journal.ReadRepository, writer *ingest.
 		h.SetServingStatus(pb.JournalWriteService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	}
 	if c.Mode == "all" || c.Mode == "read" {
-		pb.RegisterJournalReadServiceServer(server, transport.NewReadServer(repo, time.Duration(c.Producers.StaleAfter)))
+		pb.RegisterJournalReadServiceServer(server, transport.NewReadServer(repo, c.Producers.StaleAfter.Value))
 		h.SetServingStatus(pb.JournalReadService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 	}
 	h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)

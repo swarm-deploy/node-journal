@@ -13,13 +13,13 @@ func TestDefaultsAndYAML(t *testing.T) {
 	c, err := Load(strings.NewReader(""))
 	require.NoError(t, err)
 	assert.Equal(t, Defaults(), c)
-	assert.Equal(t, Duration(30*24*time.Hour), c.Retention.Period)
+	assert.Equal(t, 30*24*time.Hour, c.Retention.Period.Value)
 	c, err = Load(strings.NewReader("mode: read\nretention:\n  period: 0\nmetrics:\n  address: ''\n"))
 	require.NoError(t, err)
 	assert.Equal(t, "read", c.Mode)
-	assert.Zero(t, c.Retention.Period)
+	assert.Zero(t, c.Retention.Period.Value)
 	assert.Empty(t, c.Metrics.Address)
-	c, err = Load(strings.NewReader("retention:\n  period: 30d\n"))
+	c, err = Load(strings.NewReader("retention:\n  period: 720h\n"))
 	require.NoError(t, err)
 	assert.Equal(t, Defaults().Retention, c.Retention)
 }
@@ -30,8 +30,8 @@ func TestInvalidConfig(t *testing.T) {
 		"ingest:\n  queue_size: 0",
 		"ingest:\n  max_batch_events: -1",
 		"ingest:\n  max_request_bytes: 0",
-		"retention:\n  period: -1d",
-		"retention:\n  period: 999999999d",
+		"retention:\n  period: -1h",
+		"retention:\n  period: invalid",
 		"retention:\n  cleanup_interval: 0",
 		"retention:\n  batch_size: 0",
 		"producers:\n  stale_after: 0",

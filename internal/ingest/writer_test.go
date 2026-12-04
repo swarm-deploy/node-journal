@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/artarts36/specw"
 	"github.com/google/uuid"
 	"github.com/prometheus/client_golang/prometheus/testutil"
 	"github.com/stretchr/testify/assert"
@@ -212,12 +213,12 @@ func TestRetentionDisabledAndCancellation(t *testing.T) {
 	w := NewWriter(repo, config.Defaults().Ingest, m)
 	defer func() { require.NoError(t, w.Close(context.Background())) }()
 	c := config.Defaults().Retention
-	c.Period = 0
+	c.Period = specw.Duration{}
 	r := NewRetention(w, c, m, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	r.Run(t.Context())
 	require.NoError(t, r.Cleanup(t.Context(), time.Now()))
 	assert.Zero(t, testutil.ToFloat64(m.RetentionRuns))
-	c.Period = config.Duration(time.Hour)
+	c.Period = specw.Duration{Value: time.Hour}
 	r = NewRetention(w, c, m, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()

@@ -23,10 +23,10 @@ func NewRetention(w *Writer, c config.Retention, m *observability.Metrics, log *
 	return &Retention{w, c, m, log}
 }
 func (r *Retention) Run(ctx context.Context) {
-	if r.config.Period == 0 {
+	if r.config.Period.Value == 0 {
 		return
 	}
-	ticker := time.NewTicker(time.Duration(r.config.CleanupInterval))
+	ticker := time.NewTicker(r.config.CleanupInterval.Value)
 	defer ticker.Stop()
 	for {
 		select {
@@ -40,11 +40,11 @@ func (r *Retention) Run(ctx context.Context) {
 	}
 }
 func (r *Retention) Cleanup(ctx context.Context, now time.Time) error {
-	if r.config.Period == 0 {
+	if r.config.Period.Value == 0 {
 		return nil
 	}
 	r.metrics.RetentionRuns.Inc()
-	cutoff := now.Add(-time.Duration(r.config.Period))
+	cutoff := now.Add(-r.config.Period.Value)
 	for {
 		if err := ctx.Err(); err != nil {
 			return err

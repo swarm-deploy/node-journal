@@ -4,42 +4,14 @@ package config
 import (
 	"fmt"
 	"io"
-	"math"
 	"net"
 	"strconv"
 	"strings"
 	"time"
 
-	"gopkg.in/yaml.v3"
+	"github.com/artarts36/specw"
+	"go.yaml.in/yaml/v3"
 )
-
-// Duration extends Go durations with a day suffix (24 hours).
-type Duration time.Duration
-
-func (d *Duration) UnmarshalYAML(n *yaml.Node) error {
-	s := n.Value
-	var v time.Duration
-	var err error
-	if strings.HasSuffix(s, "d") {
-		var days int64
-		days, err = strconv.ParseInt(strings.TrimSuffix(s, "d"), 10, 64)
-		if err == nil {
-			if days > math.MaxInt64/int64(24*time.Hour) || days < 0 {
-				return fmt.Errorf("invalid day duration")
-			}
-			v = time.Duration(days) * 24 * time.Hour
-		}
-	} else if s == "0" {
-		v = 0
-	} else {
-		v, err = time.ParseDuration(s)
-	}
-	if err != nil {
-		return fmt.Errorf("invalid duration: %w", err)
-	}
-	*d = Duration(v)
-	return nil
-}
 
 // Config is the complete runtime configuration.
 type Config struct {
@@ -76,13 +48,13 @@ type Ingest struct {
 }
 type Producers struct {
 	// StaleAfter is the inactivity threshold.
-	StaleAfter Duration `yaml:"stale_after"`
+	StaleAfter specw.Duration `yaml:"stale_after"`
 }
 type Retention struct {
 	// Period is event lifetime; zero disables cleanup.
-	Period Duration `yaml:"period"`
+	Period specw.Duration `yaml:"period"`
 	// CleanupInterval is the delay between cleanup runs.
-	CleanupInterval Duration `yaml:"cleanup_interval"`
+	CleanupInterval specw.Duration `yaml:"cleanup_interval"`
 	// BatchSize limits each deletion transaction.
 	BatchSize int `yaml:"batch_size"`
 }
@@ -94,8 +66,8 @@ func Defaults() Config {
 		Metrics:   Listener{":9091"},
 		Database:  Database{"/data/node-journal.sqlite"},
 		Ingest:    Ingest{500, 2097152, 128},
-		Producers: Producers{Duration(2 * time.Minute)},
-		Retention: Retention{Duration(30 * 24 * time.Hour), Duration(time.Hour), 1000},
+		Producers: Producers{StaleAfter: specw.Duration{Value: 2 * time.Minute}},
+		Retention: Retention{Period: specw.Duration{Value: 30 * 24 * time.Hour}, CleanupInterval: specw.Duration{Value: time.Hour}, BatchSize: 1000},
 	}
 }
 func Load(r io.Reader) (Config, error) {
@@ -140,7 +112,7 @@ func (c Config) Validate() error {
 	if c.Ingest.MaxBatchEvents < 1 || c.Ingest.MaxBatchEvents > 10000 || c.Ingest.MaxRequestBytes < 1024 || c.Ingest.MaxRequestBytes > 64<<20 || c.Ingest.QueueSize < 1 || c.Ingest.QueueSize > 10000 {
 		return fmt.Errorf("invalid ingestion limits")
 	}
-	if c.Producers.StaleAfter <= 0 || c.Retention.Period < 0 || c.Retention.CleanupInterval <= 0 || c.Retention.BatchSize < 1 || c.Retention.BatchSize > 100000 {
+	if c.Producers.StaleAfter.Value <= 0 || c.Retention.Period.Value < 0 || c.Retention.CleanupInterval.Value <= 0 || c.Retention.BatchSize < 1 || c.Retention.BatchSize > 100000 {
 		return fmt.Errorf("invalid producer or retention settings")
 	}
 	return nil
