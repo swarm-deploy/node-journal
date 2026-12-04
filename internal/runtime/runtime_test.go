@@ -32,7 +32,7 @@ func startTestServer(t *testing.T, mode string) *grpc.ClientConn {
 	t.Helper()
 	c := config.Defaults()
 	c.Mode = mode
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "db.sqlite"), true)
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "db.sqlite"), c.Database.MaxSize.Value, true)
 	require.NoError(t, err)
 	m := observability.NewMetrics(mode != "read")
 	var w *ingest.Writer

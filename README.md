@@ -212,6 +212,7 @@ metrics:
   address: ":9091"
 database:
   dsn: /data/node-journal.sqlite
+  max_size: 2GiB
 ingest:
   max_batch_events: 500
   max_request_bytes: 2097152
@@ -225,6 +226,14 @@ retention:
 ```
 
 Durations use Go notation (`720h` = 30 days) through `specw.Duration`.
+`database.max_size` accepts a byte count or a human-readable size and defaults to
+`2GiB`. In `all` and `write` modes it sets SQLite's maximum page count before
+migrations and serving begin. The effective limit is rounded down to a whole
+database page, and startup fails if an existing database already needs more
+pages than the configured limit. Reaching the limit makes SQLite reject growth
+with `SQLITE_FULL`; it does not evict events or replace time-based retention.
+The limit applies to the main `.sqlite` file, not its WAL and SHM files, so the
+volume must have additional headroom for those files.
 `period: 0` disables retention. Every cleanup interval, retention deletes events
 with `occurred_at` strictly before the cutoff, equally for all severities. Events
 exactly at the cutoff survive. Backfilled old events may expire on the next run.
@@ -282,3 +291,4 @@ dependency-controlled queue/commit tests use generated gomock repositories.
 This version intentionally excludes PostgreSQL, partitions, read replicas,
 external REST/UI, journald collection, authentication/mTLS, deployment manifests,
 alerts, postmortems, and manual mutation/deletion APIs.
+

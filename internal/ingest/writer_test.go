@@ -36,7 +36,7 @@ func testProducer() journal.ProducerMetadata {
 }
 func testWriter(t *testing.T) (*Writer, *sqlite.Store) {
 	t.Helper()
-	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "db.sqlite"), true)
+	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "db.sqlite"), 64<<20, true)
 	require.NoError(t, err)
 	w := NewWriter(db, config.Defaults().Ingest, observability.NewMetrics(true))
 	t.Cleanup(func() { require.NoError(t, w.Close(context.Background())); require.NoError(t, db.Close()) })

@@ -14,9 +14,11 @@ import (
 	"github.com/swarm-deploy/node-journal/internal/journal"
 )
 
+const testMaxSize = uint64(64 << 20)
+
 func openTest(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "journal.sqlite"), true)
+	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "journal.sqlite"), testMaxSize, true)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	return s
@@ -102,7 +104,7 @@ func TestMigrationsConstraintsAndAtomicity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(time.Minute), state.LastSeenAt)
 	// Reopening applies no destructive migration; read handle cannot mutate.
-	ro, err := Open(ctx, s.path, false)
+	ro, err := Open(ctx, s.path, testMaxSize, false)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, ro.Close()) }()
 	_, err = ro.read.ExecContext(ctx, q, a...)
@@ -283,14 +285,32 @@ func TestExistingProducerRollback(t *testing.T) {
 
 func TestReadModeDoesNotInitializeDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")
-	_, err := Open(t.Context(), path, false)
+	_, err := Open(t.Context(), path, testMaxSize, false)
 	require.Error(t, err)
 	_, err = os.Stat(path)
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	db, err := Open(t.Context(), path, true)
+	db, err := Open(t.Context(), path, testMaxSize, true)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, db.Close()) }()
 	info, err := os.Stat(path)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+}
+
+func TestDatabaseMaxSize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "journal.sqlite")
+	const requested = uint64(2<<20 + 123)
+	db, err := Open(t.Context(), path, requested, true)
+	require.NoError(t, err)
+
+	var pageSize, maxPages, currentPages uint64
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA page_size").Scan(&pageSize))
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA max_page_count").Scan(&maxPages))
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA page_count").Scan(&currentPages))
+	assert.Equal(t, requested/pageSize, maxPages)
+	require.Greater(t, currentPages, uint64(1))
+	require.NoError(t, db.Close())
+
+	_, err = Open(t.Context(), path, (currentPages-1)*pageSize, true)
+	assert.ErrorContains(t, err, "apply database.max_size")
 }

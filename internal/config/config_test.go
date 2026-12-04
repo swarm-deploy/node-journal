@@ -14,6 +14,7 @@ func TestDefaultsAndYAML(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, Defaults(), c)
 	assert.Equal(t, 30*24*time.Hour, c.Retention.Period.Value)
+	assert.EqualValues(t, 2<<30, c.Database.MaxSize.Value)
 	c, err = Load(strings.NewReader("mode: read\nretention:\n  period: 0\nmetrics:\n  address: ''\n"))
 	require.NoError(t, err)
 	assert.Equal(t, "read", c.Mode)
@@ -22,6 +23,12 @@ func TestDefaultsAndYAML(t *testing.T) {
 	c, err = Load(strings.NewReader("retention:\n  period: 720h\n"))
 	require.NoError(t, err)
 	assert.Equal(t, Defaults().Retention, c.Retention)
+	c, err = Load(strings.NewReader("database:\n  max_size: 2GB\n"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 2_000_000_000, c.Database.MaxSize.Value)
+	c, err = Load(strings.NewReader("database:\n  max_size: 2147483648\n"))
+	require.NoError(t, err)
+	assert.EqualValues(t, 2<<30, c.Database.MaxSize.Value)
 }
 func TestInvalidConfig(t *testing.T) {
 	for _, input := range []string{
@@ -36,6 +43,10 @@ func TestInvalidConfig(t *testing.T) {
 		"retention:\n  batch_size: 0",
 		"producers:\n  stale_after: 0",
 		"database:\n  dsn: ':memory:'",
+		"database:\n  max_size: 0",
+		"database:\n  max_size: -1",
+		"database:\n  max_size: invalid",
+		"database:\n  max_size: {}",
 		"grpc:\n  address: invalid",
 		"grpc:\n  address: ':99999'",
 		"grpc:\n  address: ':9091'",
