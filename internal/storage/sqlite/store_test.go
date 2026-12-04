@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -12,11 +13,15 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/swarm-deploy/node-journal/internal/journal"
+	sqlitedriver "modernc.org/sqlite"
+	sqlitelib "modernc.org/sqlite/lib"
 )
+
+const testMaxSize = uint64(64 << 20)
 
 func openTest(t *testing.T) *Store {
 	t.Helper()
-	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "journal.sqlite"), true)
+	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "journal.sqlite"), testMaxSize, true)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, s.Close()) })
 	return s
@@ -102,7 +107,7 @@ func TestMigrationsConstraintsAndAtomicity(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, now.Add(time.Minute), state.LastSeenAt)
 	// Reopening applies no destructive migration; read handle cannot mutate.
-	ro, err := Open(ctx, s.path, false)
+	ro, err := Open(ctx, s.path, testMaxSize, false)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, ro.Close()) }()
 	_, err = ro.read.ExecContext(ctx, q, a...)
@@ -283,14 +288,97 @@ func TestExistingProducerRollback(t *testing.T) {
 
 func TestReadModeDoesNotInitializeDatabase(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "missing.sqlite")
-	_, err := Open(t.Context(), path, false)
+	_, err := Open(t.Context(), path, testMaxSize, false)
 	require.Error(t, err)
 	_, err = os.Stat(path)
 	assert.ErrorIs(t, err, os.ErrNotExist)
-	db, err := Open(t.Context(), path, true)
+	db, err := Open(t.Context(), path, testMaxSize, true)
 	require.NoError(t, err)
 	defer func() { require.NoError(t, db.Close()) }()
 	info, err := os.Stat(path)
 	require.NoError(t, err)
 	assert.Equal(t, os.FileMode(0600), info.Mode().Perm())
+}
+
+func TestDatabaseMaxSize(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "journal.sqlite")
+	const requested = uint64(2<<20 + 123)
+	db, err := Open(t.Context(), path, requested, true)
+	require.NoError(t, err)
+
+	var pageSize, maxPages, currentPages uint64
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA page_size").Scan(&pageSize))
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA max_page_count").Scan(&maxPages))
+	require.NoError(t, db.write.QueryRowContext(t.Context(), "PRAGMA page_count").Scan(&currentPages))
+	assert.Equal(t, requested/pageSize, maxPages)
+	require.Greater(t, currentPages, uint64(1))
+	require.NoError(t, db.Close())
+
+	_, err = Open(t.Context(), path, (currentPages-1)*pageSize, true)
+	assert.ErrorContains(t, err, "apply database.max_size")
+}
+
+func TestDatabaseMaxSizeRollbackAndRetention(t *testing.T) {
+	ctx := t.Context()
+	const maxSize = uint64(512 << 10)
+	db, err := Open(ctx, filepath.Join(t.TempDir(), "journal.sqlite"), maxSize, true)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, db.Close()) })
+
+	p := producer()
+	now := time.Now().UTC()
+	old := now.Add(-48 * time.Hour)
+	var acknowledged uint64
+	var rejected []journal.Event
+	for range 32 {
+		batch := events(p, old, 2)
+		batch[0].Sequence = acknowledged + 1
+		batch[1].Sequence = acknowledged + 2
+		batch[1].Raw = []byte(`{"data":"` + strings.Repeat("x", 64<<10) + `"}`)
+		result, appendErr := db.Append(ctx, p, batch, now)
+		if appendErr != nil {
+			var sqliteErr *sqlitedriver.Error
+			require.ErrorAs(t, appendErr, &sqliteErr)
+			require.Equal(t, sqlitelib.SQLITE_FULL, sqliteErr.Code())
+			rejected = batch
+			break
+		}
+		require.Equal(t, 2, result.Ingested)
+		acknowledged = result.Acknowledged
+	}
+	require.NotEmpty(t, rejected, "writes must hit the configured size limit")
+	require.Positive(t, acknowledged, "at least one batch must commit before filling the database")
+
+	state, err := db.GetProducer(ctx, p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, acknowledged, state.LastSequence)
+	for _, event := range rejected {
+		_, err = db.GetEvent(ctx, event.ID)
+		assert.ErrorIs(t, err, journal.ErrNotFound)
+	}
+	var pageSize, pages uint64
+	require.NoError(t, db.read.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize))
+	require.NoError(t, db.read.QueryRowContext(ctx, "PRAGMA page_count").Scan(&pages))
+	assert.LessOrEqual(t, pages*pageSize, maxSize)
+
+	deleted, err := db.DeleteBefore(ctx, now, 1000)
+	require.NoError(t, err)
+	assert.Equal(t, int64(acknowledged), deleted)
+	state, err = db.GetProducer(ctx, p.ID)
+	require.NoError(t, err)
+	assert.Equal(t, acknowledged, state.LastSequence)
+
+	result, err := db.Append(ctx, p, rejected, now)
+	require.NoError(t, err)
+	assert.Equal(t, acknowledged+2, result.Acknowledged)
+	assert.Equal(t, 2, result.Ingested)
+	for _, event := range rejected {
+		stored, getErr := db.GetEvent(ctx, event.ID)
+		require.NoError(t, getErr)
+		assert.Equal(t, event, stored)
+	}
+	result, err = db.Append(ctx, p, rejected, now)
+	require.NoError(t, err)
+	assert.Equal(t, 2, result.Deduplicated)
+	assert.Zero(t, result.Ingested)
 }

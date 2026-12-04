@@ -47,7 +47,7 @@ func Run(ctx context.Context, c config.Config, log *slog.Logger) error {
 		return err
 	}
 	writable := c.Mode != "read"
-	db, err := sqlite.Open(ctx, c.Database.DSN, writable)
+	db, err := sqlite.Open(ctx, c.Database.DSN, c.Database.MaxSize.Value, writable)
 	if err != nil {
 		return err
 	}

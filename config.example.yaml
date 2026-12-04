@@ -6,6 +6,7 @@ metrics:
   address: ":9091"
 database:
   dsn: /data/node-journal.sqlite
+  max_size: 2GiB
 
 ingest:
   max_batch_events: 500
@@ -17,3 +18,4 @@ retention:
   period: 720h
   cleanup_interval: 1h
   batch_size: 1000
+

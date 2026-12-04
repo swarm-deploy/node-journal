@@ -37,6 +37,8 @@ type Listener struct {
 type Database struct {
 	// DSN is a filesystem path, not an arbitrary SQLite URI.
 	DSN string `yaml:"dsn"`
+	// MaxSize limits the SQLite database file size.
+	MaxSize ByteSize `yaml:"max_size"`
 }
 type Ingest struct {
 	// MaxBatchEvents limits one append.
@@ -64,7 +66,7 @@ func Defaults() Config {
 		Mode:      "all",
 		GRPC:      Listener{":9090"},
 		Metrics:   Listener{":9091"},
-		Database:  Database{"/data/node-journal.sqlite"},
+		Database:  Database{DSN: "/data/node-journal.sqlite", MaxSize: ByteSize{Value: 2 << 30}},
 		Ingest:    Ingest{500, 2097152, 128},
 		Producers: Producers{StaleAfter: specw.Duration{Value: 2 * time.Minute}},
 		Retention: Retention{Period: specw.Duration{Value: 30 * 24 * time.Hour}, CleanupInterval: specw.Duration{Value: time.Hour}, BatchSize: 1000},
@@ -108,6 +110,9 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.Database.DSN) == "" || strings.HasPrefix(c.Database.DSN, "file:") || c.Database.DSN == ":memory:" {
 		return fmt.Errorf("database.dsn must be a filesystem path")
+	}
+	if c.Database.MaxSize.Value == 0 {
+		return fmt.Errorf("database.max_size must be greater than zero")
 	}
 	if c.Ingest.MaxBatchEvents < 1 || c.Ingest.MaxBatchEvents > 10000 || c.Ingest.MaxRequestBytes < 1024 || c.Ingest.MaxRequestBytes > 64<<20 || c.Ingest.QueueSize < 1 || c.Ingest.QueueSize > 10000 {
 		return fmt.Errorf("invalid ingestion limits")

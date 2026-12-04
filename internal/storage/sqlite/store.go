@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strconv"
 	"time"
 
 	"github.com/doug-martin/goqu/v9"
@@ -21,6 +22,8 @@ import (
 
 var dialect = goqu.Dialect("sqlite3")
 
+const sqliteMaxPageCount = uint64(1<<32 - 2)
+
 // Store encapsulates all database access. Its write methods require one coordinator.
 type Store struct {
 	read  *sql.DB
@@ -28,7 +31,7 @@ type Store struct {
 	path  string
 }
 
-func Open(ctx context.Context, path string, writable bool) (*Store, error) {
+func Open(ctx context.Context, path string, maxSize uint64, writable bool) (*Store, error) {
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		return nil, err
@@ -44,7 +47,15 @@ func Open(ctx context.Context, path string, writable bool) (*Store, error) {
 		if createErr = file.Close(); createErr != nil {
 			return nil, createErr
 		}
-		q := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "synchronous(FULL)"}, "_txlock": {"immediate"}}
+		pageSize, pageSizeErr := readPageSize(ctx, u)
+		if pageSizeErr != nil {
+			return nil, fmt.Errorf("read SQLite page size: %w", pageSizeErr)
+		}
+		maxPages, maxPagesErr := calculateMaxPages(maxSize, pageSize)
+		if maxPagesErr != nil {
+			return nil, maxPagesErr
+		}
+		q := url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(1)", "synchronous(FULL)", "max_page_count(" + strconv.FormatUint(maxPages, 10) + ")"}, "_txlock": {"immediate"}}
 		u.RawQuery = q.Encode()
 		s.write, err = sql.Open("sqlite", u.String())
 		if err != nil {
@@ -52,6 +63,10 @@ func Open(ctx context.Context, path string, writable bool) (*Store, error) {
 		}
 		s.write.SetMaxOpenConns(1)
 		s.write.SetMaxIdleConns(1)
+		if err = verifyMaxPages(ctx, s.write, maxPages); err != nil {
+			_ = s.Close()
+			return nil, err
+		}
 		if err = s.migrate(ctx); err != nil {
 			_ = s.Close()
 			return nil, err
@@ -76,6 +91,49 @@ func Open(ctx context.Context, path string, writable bool) (*Store, error) {
 		return nil, fmt.Errorf("unsupported schema version %d; initialize with mode=all or write", version)
 	}
 	return s, nil
+}
+
+func readPageSize(ctx context.Context, databaseURL url.URL) (uint64, error) {
+	db, err := sql.Open("sqlite", databaseURL.String())
+	if err != nil {
+		return 0, err
+	}
+
+	var pageSize uint64
+	queryErr := db.QueryRowContext(ctx, "PRAGMA page_size").Scan(&pageSize)
+	closeErr := db.Close()
+	if queryErr != nil {
+		return 0, queryErr
+	}
+	if closeErr != nil {
+		return 0, closeErr
+	}
+
+	return pageSize, nil
+}
+
+func calculateMaxPages(maxSize, pageSize uint64) (uint64, error) {
+	maxPages := maxSize / pageSize
+	if maxPages == 0 {
+		return 0, fmt.Errorf("database.max_size must be at least one SQLite page (%d bytes)", pageSize)
+	}
+	if maxPages > sqliteMaxPageCount {
+		return 0, fmt.Errorf("database.max_size exceeds SQLite maximum for %d-byte pages", pageSize)
+	}
+
+	return maxPages, nil
+}
+
+func verifyMaxPages(ctx context.Context, db *sql.DB, expected uint64) error {
+	var actual uint64
+	if err := db.QueryRowContext(ctx, "PRAGMA max_page_count").Scan(&actual); err != nil {
+		return fmt.Errorf("read SQLite maximum page count: %w", err)
+	}
+	if actual != expected {
+		return fmt.Errorf("apply database.max_size: requested %d pages, SQLite requires at least %d pages", expected, actual)
+	}
+
+	return nil
 }
 func (s *Store) migrate(ctx context.Context) error {
 	var mode string
