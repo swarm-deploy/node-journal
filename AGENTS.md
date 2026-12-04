@@ -13,12 +13,11 @@
 ## Project Rules
 
 - Before modifying code, read this file in full.
-- Before starting a coding task, inspect `.cursor/rules/*.md` frontmatter when
-  that directory exists. Load and follow only the rules applicable to the files
-  being changed. Treat `apply: always`, `alwaysApply: true`, and file globs as
-  policy.
+- Before starting a coding task, inspect the frontmatter of every
+  `.ai/rules/*.md` file. Load each rule whose frontmatter applies to the task and
+  files being changed.
 - In the first progress update, briefly state which repository instructions and
-  `.cursor` rules were loaded.
+  `.ai` rules were loaded.
 - Do not connect Node Journal directly to the Docker Engine API. Docker event
   collection belongs to `node-agent`; Node Journal receives events through its
   ingestion contract.
@@ -72,3 +71,22 @@ approval.
   preserve established behavior and boundaries.
 
 When in doubt, propose concrete options and ask before implementing.
+
+## Rule Frontmatter
+
+Every file under `.ai/rules/` must start with YAML frontmatter delimited by
+`---`. Supported fields are:
+
+- `name` — stable, human-readable rule identifier.
+- `description` — short explanation of the rule's scope.
+- `globs` — YAML list of file patterns matched against repository-relative
+  paths.
+- `apply` — activation policy. `always` loads the rule for every task;
+  `by file patterns` loads it when at least one changed or inspected file matches
+  `globs`.
+- `alwaysApply` — optional compatibility flag. When `true`, it takes precedence
+  over `apply` and `globs` and makes the rule always active.
+
+Rules with `apply: by file patterns` must declare at least one glob. If
+frontmatter is missing, invalid, or ambiguous, do not silently guess whether the
+rule applies: report the problem and ask the maintainer how it should be handled.
