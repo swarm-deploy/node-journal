@@ -79,3 +79,23 @@ func TestInvalidConfig(t *testing.T) {
 		t.Run(input, func(t *testing.T) { _, err := Load(strings.NewReader(input)); assert.Error(t, err) })
 	}
 }
+
+func TestResourceMetricsConfiguration(t *testing.T) {
+	c, err := Load(strings.NewReader("database:\n  dsn: /data/events.db\n"))
+	require.NoError(t, err)
+	assert.True(t, c.ResourceMetrics.Enabled)
+	assert.Equal(t, "/data/metrics.db", c.MetricsPath())
+	assert.Equal(t, 72*time.Hour, c.ResourceMetrics.WarmRetention.Value)
+	assert.Equal(t, 720*time.Hour, c.ResourceMetrics.ColdRetention.Value)
+	c, err = Load(strings.NewReader("resource_metrics:\n  path: /other/resources.db\n  warm_retention: 48h\n  cold_retention: 600h\n"))
+	require.NoError(t, err)
+	assert.Equal(t, "/other/resources.db", c.MetricsPath())
+	assert.Equal(t, 48*time.Hour, c.ResourceMetrics.WarmRetention.Value)
+	c, err = Load(strings.NewReader("resource_metrics:\n  enabled: false\n"))
+	require.NoError(t, err)
+	assert.False(t, c.ResourceMetrics.Enabled)
+	for _, input := range []string{"database:\n  dsn: /data/metrics.db", "resource_metrics:\n  cold_retention: -1h", "resource_metrics:\n  path: ':memory:'"} {
+		_, err = Load(strings.NewReader(input))
+		assert.Error(t, err)
+	}
+}
