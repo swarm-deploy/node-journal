@@ -16,12 +16,14 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	metricspb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1"
 	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	healthpb "google.golang.org/grpc/health/grpc_health_v1"
 	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -94,6 +96,22 @@ func TestBinarySmoke(t *testing.T) {
 				require.NoError(t, err)
 				require.Len(t, results.Events, 1)
 				assert.Equal(t, pb.Severity_SEVERITY_ERROR, results.Events[0].Severity)
+			}
+			// Only SIGTERM separates this write from the subsequent read process.
+			if mode == "write" {
+				_, err := metricspb.NewMetricsIngestServiceClient(conn).PushMetricsBatch(ctx, &metricspb.PushMetricsBatchRequest{
+					NodeId: "smoke-node", CollectedAt: timestamppb.Now(), Headroom: &metricspb.NodeHeadroom{TotalCpuCores: 8, FreeCpuCores: 4},
+					Samples: []*metricspb.ContainerSample{{ContainerId: "smoke-job", Kind: metricspb.ContainerKind_STANDALONE, WorkloadName: "smoke", MemCurrentBytes: 64 << 20}},
+				})
+				require.NoError(t, err)
+			}
+			if mode == "read" {
+				top, err := metricspb.NewResourceProfileServiceClient(conn).GetNodeTopConsumers(ctx, &metricspb.GetNodeTopConsumersRequest{NodeId: "smoke-node", Window: durationpb.New(time.Hour)})
+				require.NoError(t, err)
+				require.Len(t, top.Containers, 1)
+				assert.EqualValues(t, 64, top.Containers[0].MemMaxMb)
+				require.NotNil(t, top.Headroom)
+				assert.EqualValues(t, 4, top.Headroom.FreeCpuCores)
 			}
 			client := http.Client{Timeout: time.Second}
 			response, err := client.Get("http://" + metricsAddress + "/metrics")
