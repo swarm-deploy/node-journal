@@ -2,7 +2,8 @@
 
 Node Journal is a durable central journal of important Docker events collected by
 `node-agent`. It accepts normalized events over gRPC, assigns technical severity,
-and stores an idempotent event history in SQLite. It never connects to Docker
+and stores an idempotent event history in SQLite. It also receives container resource
+observations and serves per-replica profiles from a separate SQLite database. It never connects to Docker
 Engine, Swarm, the Docker socket, or journald.
 
 **The API has no authentication or TLS in this version. Deploy it only on an
@@ -34,7 +35,7 @@ override settings. The Docker example intentionally publishes no host ports;
 attach the container to your private application network.
 
 SIGTERM/SIGINT stops health serving, cancels retention, drains active RPCs and
-accepted writes, stops HTTP metrics, and closes SQLite handles. RPC shutdown has
+accepted writes, flushes resource buckets and headroom, stops HTTP metrics, and closes SQLite handles. RPC shutdown has
 a 15-second grace period, after which active RPC contexts are canceled. An agent
 must retry an unacknowledged batch, including when a connection closes during
 commit.
@@ -45,9 +46,9 @@ One binary selects services at composition time:
 
 | Mode | gRPC API | Background work |
 | --- | --- | --- |
-| `all` (default) | Read and write services | Writer, retention, storage metrics |
-| `write` | AppendEvents, Heartbeat | Writer, retention, storage metrics |
-| `read` | SearchEvents, GetEvent, ListProducers, GetProducer | Storage metrics |
+| `all` (default) | Journal and resource read/write services | Event writer, resource rollups, retention, storage metrics |
+| `write` | AppendEvents, Heartbeat, PushMetricsBatch | Event writer, resource rollups, retention, storage metrics |
+| `read` | Journal reads and ResourceProfileService | Storage metrics |
 
 `grpc.health.v1.Health` is available in every mode. Check the empty service name
 for overall readiness or the fully qualified name of a registered service. No
@@ -59,7 +60,8 @@ Packages follow the Model Repository pattern:
   storage-independent read/write repository contracts.
 - `internal/storage/sqlite`: transactions, prepared goqu queries, Goose execution,
   and independent database handles.
-- `migrations/sqlite`: root-level embedded Goose migrations.
+- `migrations/sqlite/events` and `migrations/sqlite/metrics` contain the embedded Goose migrations for each database.
+- `internal/metrics` owns the hot resource buffer, aggregation and profile analytics.
 - `internal/ingest`: bounded writer queue and retention scheduling.
 - `internal/transport/grpc`: protobuf conversion, status mapping, query validation,
   cursor handling, and response size bounds.
@@ -79,7 +81,7 @@ migrations. A read-only database connection is used even if those files require
 filesystem access. Use SQLite-aware online backup tools, or stop the service
 before copying the database and associated files.
 
-The write handle has `MaxOpenConns(1)`; a separate read pool has eight connections.
+The event journal write handle has `MaxOpenConns(1)`; a separate read pool has eight connections.
 WAL, foreign keys, `synchronous=FULL`, and a 5-second busy timeout are enabled.
 All append, heartbeat, and retention mutations pass through one writer goroutine.
 A batch is one short transaction; acknowledgements are returned only after commit.
@@ -169,6 +171,79 @@ returns full state. A producer is stale when `last_seen_at < now - stale_after`;
 it is active exactly at the boundary. Status is never stored in the database.
 Producers are retained even after all their events expire to preserve deduplication.
 
+### Container resource metrics
+
+The resource contract is published in the same Go module under
+`nodejournal/metrics/v1`, with protobuf package
+`swarm_deploy.nodejournal.metrics.v1`.
+[Protobuf definition](api/nodejournal/metrics/v1/metrics.proto)
+
+`MetricsIngestService.PushMetricsBatch` accepts one node observation at
+`collected_at` and zero or more container samples. Node Agent supplies CPU in
+cores, throttling as a fraction in [0, 1], memory in bytes and incremental OOM
+kills. The acknowledgement means the journal accepted the batch into RAM.
+Retries with the same container ID and timestamp replace the open observation.
+Each five-minute interval stays open for a 30-second grace period after its end
+to accept delayed batches, retries and small clock offsets. Periodic flushes run
+at five-minute boundaries plus this grace period. Once a flush finalizes an
+interval, a subsequent sample for it returns `FailedPrecondition`. A process
+crash can lose unflushed observations.
+Graceful shutdown checkpoints unfinished buckets together with their rollups,
+including the previous interval while it is within grace, so collection can
+resume with exact percentiles. On restart, checkpoints whose grace period has
+expired are finalized before hourly maintenance.
+
+`ResourceProfileService` exposes three unary queries. Each requires a positive
+protobuf duration. Queries include buckets overlapping the start of the window.
+Memory aggregates use MiB and CPU aggregates use cores.
+
+| RPC | Result |
+| --- | --- |
+| `GetServiceResourceProfile` | Swarm per-replica usage, peak concurrent tasks per five-minute interval, replica skew, memory trend, leaking containers and live node headroom |
+| `GetContainerTimeline` | Time-ordered five-minute points and container metadata, selected by task ID or container ID. For a task with multiple containers, returns the most recently observed container. Returns `NotFound` if there are no matching observations |
+| `GetNodeTopConsumers` | Swarm, Compose and standalone containers ordered by maximum memory, maximum CPU or total OOM kills. Default limit 10, maximum 1000, ties ordered by container ID |
+
+For windows through `min(48h, resource_metrics.warm_retention)`, the profile uses
+five-minute buckets. Longer windows use completed hourly workload aggregates,
+so a 48-hour request with 24-hour warm retention still includes the older hours.
+Distinct containers and regressions use available five-minute evidence in both cases.
+`container_detail_from` and `container_detail_through` bound the first and last
+observed intervals. Both are absent when no container detail is available.
+The `all` process includes its current RAM buckets in timelines, top consumers
+and five-minute profiles. A separate `read` process sees persisted data.
+
+Five-minute p95 uses nearest rank on raw observations. At coarser levels, p95
+is estimated by taking the percentile of constituent p95 values weighted by
+sample count. Averages are weighted by the same counts. Memory maxima include
+the reported peaks. Skew divides the largest per-container mean by the median
+of those means, with zero representing an undefined ratio. A multi-hour cold
+profile reports the largest observed hourly skew.
+
+The leak detector regresses each container's average memory on elapsed time
+after its last OOM bucket. At least 12 five-minute points, slope above 5 MiB/h
+and R² above 0.75 produce `MONOTONIC_GROWTH`. Otherwise the profile reports
+`SPIKY` when maximum memory exceeds 1.4 times the average, or `STABLE`.
+Fewer than 12 observed intervals yield `INSUFFICIENT_DATA` in the absence of
+a qualifying per-container series.
+
+The writer uses one connection to `metrics.db` in WAL mode with
+`synchronous=NORMAL`, incremental auto-vacuum and a 5-second busy timeout.
+After migrations it opens a query-only pool with a limit of
+`max(4, runtime.NumCPU())`. Completed five-minute buckets flush in one
+transaction. Hourly maintenance compresses pending completed hours, skips
+standalone containers seen in only one bucket with zero OOM kills, expires
+old rows in batches and runs `incremental_vacuum(100)`. At the hour boundary,
+maintenance runs after the last five-minute bucket's grace period and flush.
+`resource_metrics.warm_retention` defaults to 72 hours and must be at least one
+hour. Warm cleanup never removes rows from the current unfinished hour before
+they can be compressed, and protects the preceding hour during its grace period.
+Hourly retention defaults to 30 days.
+
+Headroom expires two minutes after collection. Flush also persists the latest
+live observation per node. A separate reader can therefore see a node for up
+to two minutes after its last persisted observation. Between five-minute flushes
+a continuously reporting node can temporarily disappear from that reader.
+
 ## Severity
 
 The classifier version `docker-events/v1` is stored with every event alongside
@@ -214,6 +289,11 @@ metrics:
 database:
   dsn: /data/node-journal.sqlite
   max_size: 2GiB
+resource_metrics:
+  enabled: true
+  path: ""  # metrics.db beside database.dsn
+  warm_retention: 72h # Minimum 1h
+  cold_retention: 720h
 ingest:
   max_batch_events: 500
   max_request_bytes: 2097152
@@ -242,8 +322,11 @@ Each deletion commits at most `batch_size` rows and re-enters the shared queue,
 giving already queued ingestion work a turn. A full queue defers cleanup until
 the next interval. Cancellation stops scheduling and in-progress database work.
 Database file size may not shrink after deletion; freed pages are reused.
-SQLite migrations live in `migrations/sqlite`, are embedded into the binary, and
-are applied by Goose before write/all mode begins serving. Read mode never applies
+The binary embeds separate Goose histories under `migrations/sqlite/events`
+and `migrations/sqlite/metrics`. Event migration versions and producer records
+remain in the primary database. The writer applies each history to its own
+database before serving. Setting `resource_metrics.enabled: false` disables the
+resource RPCs and workers and skips opening `metrics.db`. Read mode never applies
 migrations and rejects a database whose Goose schema version is unsupported.
 
 ## Observability

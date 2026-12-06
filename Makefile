@@ -17,7 +17,7 @@ generate: .tools/protoc-gen-go .tools/protoc-gen-go-grpc .tools/mockgen
 	protoc -I api -I $$(dirname $$(command -v protoc))/../include \
 		--go_out=pkg/grpc-api --go_opt=paths=source_relative \
 		--go-grpc_out=pkg/grpc-api --go-grpc_opt=paths=source_relative \
-		nodejournal/v1/journal.proto
+		nodejournal/v1/journal.proto nodejournal/metrics/v1/metrics.proto
 	go generate ./internal/journal
 
 generated-check: generate

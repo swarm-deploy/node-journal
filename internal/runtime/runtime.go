@@ -14,9 +14,11 @@ import (
 	"github.com/swarm-deploy/node-journal/internal/config"
 	"github.com/swarm-deploy/node-journal/internal/ingest"
 	"github.com/swarm-deploy/node-journal/internal/journal"
+	"github.com/swarm-deploy/node-journal/internal/metrics"
 	"github.com/swarm-deploy/node-journal/internal/observability"
 	"github.com/swarm-deploy/node-journal/internal/storage/sqlite"
 	transport "github.com/swarm-deploy/node-journal/internal/transport/grpc"
+	metricspb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1"
 	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/health"
@@ -25,8 +27,8 @@ import (
 )
 
 // NewGRPCServer composes APIs. writer is required in all/write, repo in all/read.
-func NewGRPCServer(c config.Config, repo journal.ReadRepository, writer *ingest.Writer, m *observability.Metrics, log *slog.Logger) (*grpc.Server, *health.Server) {
-	server := grpc.NewServer(grpc.MaxRecvMsgSize(c.Ingest.MaxRequestBytes), grpc.MaxSendMsgSize(max(c.Ingest.MaxRequestBytes+4096, 4<<20)), grpc.MaxConcurrentStreams(128), grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionIdle: 5 * time.Minute, Time: 2 * time.Hour, Timeout: 20 * time.Second}), grpc.UnaryInterceptor(transport.Interceptor(log, m, c.Ingest.MaxRequestBytes)))
+func NewGRPCServer(c config.Config, repo journal.ReadRepository, writer *ingest.Writer, resources *metrics.Service, m *observability.Metrics, log *slog.Logger) (*grpc.Server, *health.Server) {
+	server := grpc.NewServer(grpc.WaitForHandlers(true), grpc.MaxRecvMsgSize(c.Ingest.MaxRequestBytes), grpc.MaxSendMsgSize(max(c.Ingest.MaxRequestBytes+4096, 4<<20)), grpc.MaxConcurrentStreams(128), grpc.KeepaliveParams(keepalive.ServerParameters{MaxConnectionIdle: 5 * time.Minute, Time: 2 * time.Hour, Timeout: 20 * time.Second}), grpc.UnaryInterceptor(transport.Interceptor(log, m, c.Ingest.MaxRequestBytes)))
 	h := health.NewServer()
 	healthpb.RegisterHealthServer(server, h)
 	if c.Mode == "all" || c.Mode == "write" {
@@ -36,6 +38,17 @@ func NewGRPCServer(c config.Config, repo journal.ReadRepository, writer *ingest.
 	if c.Mode == "all" || c.Mode == "read" {
 		pb.RegisterJournalReadServiceServer(server, transport.NewReadServer(repo, c.Producers.StaleAfter.Value))
 		h.SetServingStatus(pb.JournalReadService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+	}
+	if c.ResourceMetrics.Enabled {
+		api := transport.NewResourceServer(resources)
+		if c.Mode != "read" {
+			metricspb.RegisterMetricsIngestServiceServer(server, api)
+			h.SetServingStatus(metricspb.MetricsIngestService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+		}
+		if c.Mode != "write" {
+			metricspb.RegisterResourceProfileServiceServer(server, api)
+			h.SetServingStatus(metricspb.ResourceProfileService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+		}
 	}
 	h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)
 	return server, h
@@ -52,6 +65,18 @@ func Run(ctx context.Context, c config.Config, log *slog.Logger) error {
 		return err
 	}
 	defer func() { _ = db.Close() }()
+	var resources *metrics.Service
+	if c.ResourceMetrics.Enabled {
+		store, e := sqlite.OpenMetrics(ctx, c.MetricsPath(), writable)
+		if e != nil {
+			return e
+		}
+		defer func() { _ = store.Close() }()
+		resources, e = metrics.NewService(ctx, store, c.ResourceMetrics.WarmRetention.Value, writable)
+		if e != nil {
+			return e
+		}
+	}
 	listener, err := net.Listen("tcp", c.GRPC.Address)
 	if err != nil {
 		return err
@@ -70,10 +95,13 @@ func Run(ctx context.Context, c config.Config, log *slog.Logger) error {
 	if writable {
 		writer = ingest.NewWriter(db, c.Ingest, m)
 	}
-	server, healthServer := NewGRPCServer(c, db, writer, m, log)
+	server, healthServer := NewGRPCServer(c, db, writer, resources, m, log)
 	workersCtx, cancelWorkers := context.WithCancel(ctx)
 	var workers sync.WaitGroup
 	if writable {
+		if resources != nil {
+			workers.Go(func() { resources.Run(workersCtx, c.ResourceMetrics.ColdRetention.Value, log) })
+		}
 		workers.Go(func() { ingest.NewRetention(writer, c.Retention, m, log).Run(workersCtx) })
 	}
 	if metricsListener != nil {
@@ -121,6 +149,12 @@ func Run(ctx context.Context, c config.Config, log *slog.Logger) error {
 		<-stopped
 	}
 	workers.Wait()
+	if writable && resources != nil {
+		// Start the final flush deadline after in-flight RPCs and workers have drained.
+		flushCtx, done := context.WithTimeout(context.Background(), 15*time.Second)
+		err = errors.Join(err, resources.Flush(flushCtx, time.Now(), true))
+		done()
+	}
 	if httpServer != nil {
 		if e := httpServer.Shutdown(shutdownCtx); e != nil {
 			_ = httpServer.Close()

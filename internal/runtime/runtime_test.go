@@ -15,6 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"github.com/swarm-deploy/node-journal/internal/config"
 	"github.com/swarm-deploy/node-journal/internal/ingest"
+	"github.com/swarm-deploy/node-journal/internal/metrics"
 	"github.com/swarm-deploy/node-journal/internal/observability"
 	"github.com/swarm-deploy/node-journal/internal/storage/sqlite"
 	pb "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/v1"
@@ -30,8 +31,15 @@ import (
 
 func startTestServer(t *testing.T, mode string) *grpc.ClientConn {
 	t.Helper()
+	conn, _ := startResourceTestServer(t, mode, true)
+	return conn
+}
+
+func startResourceTestServer(t *testing.T, mode string, enabled bool) (*grpc.ClientConn, *metrics.Service) {
+	t.Helper()
 	c := config.Defaults()
 	c.Mode = mode
+	c.ResourceMetrics.Enabled = enabled
 	db, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "db.sqlite"), c.Database.MaxSize.Value, true)
 	require.NoError(t, err)
 	m := observability.NewMetrics(mode != "read")
@@ -39,7 +47,12 @@ func startTestServer(t *testing.T, mode string) *grpc.ClientConn {
 	if mode != "read" {
 		w = ingest.NewWriter(db, c.Ingest, m)
 	}
-	server, _ := NewGRPCServer(c, db, w, m, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	store, err := sqlite.OpenMetrics(t.Context(), filepath.Join(t.TempDir(), "metrics.db"), true)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, store.Close()) })
+	resources, err := metrics.NewService(t.Context(), store, c.ResourceMetrics.WarmRetention.Value, mode != "read")
+	require.NoError(t, err)
+	server, _ := NewGRPCServer(c, db, w, resources, m, slog.New(slog.NewJSONHandler(io.Discard, nil)))
 	listener := bufconn.Listen(4 << 20)
 	serveErr := make(chan error, 1)
 	go func() { serveErr <- server.Serve(listener) }()
@@ -55,7 +68,7 @@ func startTestServer(t *testing.T, mode string) *grpc.ClientConn {
 		}
 		require.NoError(t, db.Close())
 	})
-	return conn
+	return conn, resources
 }
 func TestRuntimeModesAndHealth(t *testing.T) {
 	for _, mode := range []string{"all", "read", "write"} {

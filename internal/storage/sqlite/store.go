@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -143,7 +144,11 @@ func (s *Store) migrate(ctx context.Context) error {
 	if mode != "wal" {
 		return fmt.Errorf("SQLite WAL mode unavailable")
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, s.write, sqlitemigrations.FS)
+	return migrate(ctx, s.write, sqlitemigrations.Events, sqlitemigrations.Version)
+}
+
+func migrate(ctx context.Context, db *sql.DB, files fs.FS, expected int64) error {
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, files)
 	if err != nil {
 		return err
 	}
@@ -154,7 +159,7 @@ func (s *Store) migrate(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("read migrated schema version: %w", err)
 	}
-	if version != sqlitemigrations.Version {
+	if version != expected {
 		return fmt.Errorf("unsupported schema version %d", version)
 	}
 	return nil

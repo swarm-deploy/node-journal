@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
@@ -21,6 +23,8 @@ type Config struct {
 	GRPC Listener `yaml:"grpc"`
 	// Metrics configures the Prometheus listener; empty address disables it.
 	Metrics Listener `yaml:"metrics"`
+	// ResourceMetrics configures ingestion and storage of container metrics.
+	ResourceMetrics ResourceMetrics `yaml:"resource_metrics"`
 	// Database locates the SQLite file.
 	Database Database `yaml:"database"`
 	// Ingest bounds write work.
@@ -34,6 +38,24 @@ type Listener struct {
 	// Address is a TCP host:port.
 	Address string `yaml:"address"`
 }
+type ResourceMetrics struct {
+	// Enabled exposes the resource metrics services for this process mode.
+	Enabled bool `yaml:"enabled"`
+	// Path overrides the default metrics.db beside the event journal.
+	Path string `yaml:"path"`
+	// WarmRetention is the lifetime of per-container five-minute buckets, at least one hour.
+	WarmRetention specw.Duration `yaml:"warm_retention"`
+	// ColdRetention is the lifetime of hourly workload profiles.
+	ColdRetention specw.Duration `yaml:"cold_retention"`
+}
+
+func (c Config) MetricsPath() string {
+	if c.ResourceMetrics.Path != "" {
+		return c.ResourceMetrics.Path
+	}
+	return filepath.Join(filepath.Dir(c.Database.DSN), "metrics.db")
+}
+
 type Database struct {
 	// DSN is a filesystem path, not an arbitrary SQLite URI.
 	DSN string `yaml:"dsn"`
@@ -63,13 +85,14 @@ type Retention struct {
 
 func Defaults() Config {
 	return Config{
-		Mode:      "all",
-		GRPC:      Listener{":9090"},
-		Metrics:   Listener{":9091"},
-		Database:  Database{DSN: "/data/node-journal.sqlite", MaxSize: ByteSize{Value: 2 << 30}},
-		Ingest:    Ingest{500, 2097152, 128},
-		Producers: Producers{StaleAfter: specw.Duration{Value: 2 * time.Minute}},
-		Retention: Retention{Period: specw.Duration{Value: 30 * 24 * time.Hour}, CleanupInterval: specw.Duration{Value: time.Hour}, BatchSize: 1000},
+		Mode:            "all",
+		GRPC:            Listener{":9090"},
+		Metrics:         Listener{":9091"},
+		Database:        Database{DSN: "/data/node-journal.sqlite", MaxSize: ByteSize{Value: 2 << 30}},
+		ResourceMetrics: ResourceMetrics{Enabled: true, WarmRetention: specw.Duration{Value: 72 * time.Hour}, ColdRetention: specw.Duration{Value: 30 * 24 * time.Hour}},
+		Ingest:          Ingest{500, 2097152, 128},
+		Producers:       Producers{StaleAfter: specw.Duration{Value: 2 * time.Minute}},
+		Retention:       Retention{Period: specw.Duration{Value: 30 * 24 * time.Hour}, CleanupInterval: specw.Duration{Value: time.Hour}, BatchSize: 1000},
 	}
 }
 func Load(r io.Reader) (Config, error) {
@@ -110,6 +133,31 @@ func (c Config) Validate() error {
 	}
 	if strings.TrimSpace(c.Database.DSN) == "" || strings.HasPrefix(c.Database.DSN, "file:") || c.Database.DSN == ":memory:" {
 		return fmt.Errorf("database.dsn must be a filesystem path")
+	}
+	if c.ResourceMetrics.Enabled {
+		path := c.MetricsPath()
+		if strings.TrimSpace(path) == "" || strings.HasPrefix(path, "file:") || path == ":memory:" {
+			return fmt.Errorf("resource_metrics.path must be a filesystem path")
+		}
+		if c.ResourceMetrics.WarmRetention.Value <= 0 || c.ResourceMetrics.ColdRetention.Value <= 0 {
+			return fmt.Errorf("resource metrics retention periods must be positive")
+		}
+		if c.ResourceMetrics.WarmRetention.Value < time.Hour {
+			return fmt.Errorf("resource_metrics.warm_retention must be at least 1h")
+		}
+		a, err := filepath.Abs(c.Database.DSN)
+		if err != nil {
+			return err
+		}
+		b, err := filepath.Abs(path)
+		if err != nil {
+			return err
+		}
+		ai, ae := os.Stat(a)
+		bi, be := os.Stat(b)
+		if a == b || (ae == nil && be == nil && os.SameFile(ai, bi)) {
+			return fmt.Errorf("resource_metrics.path must differ from database.dsn")
+		}
 	}
 	if c.Database.MaxSize.Value == 0 {
 		return fmt.Errorf("database.max_size must be greater than zero")

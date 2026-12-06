@@ -1,0 +1,161 @@
+syntax = "proto3";
+
+package swarm_deploy.nodejournal.metrics.v1;
+
+option go_package = "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1;metricsv1";
+
+import "google/protobuf/duration.proto";
+import "google/protobuf/timestamp.proto";
+
+service MetricsIngestService {
+  rpc PushMetricsBatch(PushMetricsBatchRequest) returns (PushMetricsBatchResponse);
+}
+
+service ResourceProfileService {
+  rpc GetServiceResourceProfile(GetServiceResourceProfileRequest) returns (GetServiceResourceProfileResponse);
+  rpc GetContainerTimeline(GetContainerTimelineRequest) returns (GetContainerTimelineResponse);
+  rpc GetNodeTopConsumers(GetNodeTopConsumersRequest) returns (GetNodeTopConsumersResponse);
+}
+
+enum ContainerKind {
+  CONTAINER_KIND_UNSPECIFIED = 0;
+  SWARM_TASK = 1;
+  COMPOSE = 2;
+  STANDALONE = 3;
+}
+
+message NodeHeadroom {
+  double total_cpu_cores = 1;
+  double free_cpu_cores = 2;
+  uint64 total_mem_bytes = 3;
+  uint64 available_mem_bytes = 4;
+}
+
+message LiveNodeHeadroom {
+  string node_id = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  NodeHeadroom headroom = 3;
+}
+
+message ContainerSample {
+  string container_id = 1;
+  ContainerKind kind = 2;
+  string workload_name = 3;
+  string task_id = 4;
+  uint32 slot = 5;
+  double cpu_cores = 6;
+  double cpu_throttled_ratio = 7;
+  uint64 mem_current_bytes = 8;
+  uint64 mem_peak_bytes = 9;
+  uint32 oom_kills_delta = 10;
+}
+
+message PushMetricsBatchRequest {
+  string node_id = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  NodeHeadroom headroom = 3;
+  repeated ContainerSample samples = 4;
+}
+
+message PushMetricsBatchResponse {}
+
+enum MemoryTrend {
+  INSUFFICIENT_DATA = 0;
+  STABLE = 1;
+  SPIKY = 2;
+  MONOTONIC_GROWTH = 3;
+}
+
+message GetServiceResourceProfileRequest {
+  string service_name = 1;
+  google.protobuf.Duration window = 2;
+}
+
+message LeakingContainer {
+  string container_id = 1;
+  string task_id = 2;
+  string node_id = 3;
+  double slope_mb_per_hour = 4;
+  double r_squared = 5;
+}
+
+// CPU is measured in cores; all memory aggregates are in MiB.
+message GetServiceResourceProfileResponse {
+  double cpu_avg = 1;
+  double cpu_p95 = 2;
+  double cpu_max = 3;
+  double cpu_throttled_ratio = 4;
+  double mem_avg_mb = 5;
+  double mem_p95_mb = 6;
+  double mem_max_mb = 7;
+  uint64 oom_kills_total = 8;
+  uint64 observed_containers = 9;
+  uint64 active_tasks_max = 10;
+  MemoryTrend mem_trend = 11;
+  double mem_skew_ratio = 12;
+  double cpu_skew_ratio = 13;
+  repeated LeakingContainer leaking_containers = 14;
+  repeated LiveNodeHeadroom nodes_headroom = 15;
+  // Bounds of observed five-minute detail for counts and regression. Both are
+  // absent when there are no container observations in the requested window.
+  google.protobuf.Timestamp container_detail_from = 16;
+  google.protobuf.Timestamp container_detail_through = 17;
+}
+
+message GetContainerTimelineRequest {
+  // A task selects its most recently observed container within the window.
+  oneof selector {
+    string task_id = 1;
+    string container_id = 2;
+  }
+  google.protobuf.Duration window = 3;
+}
+
+message ContainerMetadata {
+  string container_id = 1;
+  ContainerKind kind = 2;
+  string workload_name = 3;
+  string task_id = 4;
+  uint32 slot = 5;
+  string node_id = 6;
+}
+
+message TimelinePoint {
+  google.protobuf.Timestamp bucket_ts = 1;
+  double cpu_avg = 2;
+  double cpu_max = 3;
+  double cpu_throttled_ratio = 4;
+  double mem_avg_mb = 5;
+  double mem_max_mb = 6;
+  uint64 oom_kills = 7;
+}
+
+message GetContainerTimelineResponse {
+  ContainerMetadata container = 1;
+  repeated TimelinePoint points = 2;
+}
+
+enum ConsumerSort {
+  MEM_MAX = 0;
+  CPU_MAX = 1;
+  OOM_KILLS = 2;
+}
+
+message GetNodeTopConsumersRequest {
+  string node_id = 1;
+  google.protobuf.Duration window = 2;
+  uint32 limit = 3; // Zero selects the default of 10.
+  ConsumerSort sort_by = 4;
+}
+
+message TopConsumer {
+  ContainerMetadata container = 1;
+  double mem_max_mb = 2;
+  double cpu_max = 3;
+  uint64 oom_kills = 4;
+}
+
+message GetNodeTopConsumersResponse {
+  NodeHeadroom headroom = 1; // Absent if the latest observation has expired.
+  repeated TopConsumer containers = 2;
+}
