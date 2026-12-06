@@ -19,7 +19,7 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	MetricsIngestService_PushMetricsBatch_FullMethodName = "/nodejournal.metrics.v1.MetricsIngestService/PushMetricsBatch"
+	MetricsIngestService_PushMetricsBatch_FullMethodName = "/swarm_deploy.nodejournal.metrics.v1.MetricsIngestService/PushMetricsBatch"
 )
 
 // MetricsIngestServiceClient is the client API for MetricsIngestService service.
@@ -108,7 +108,7 @@ func _MetricsIngestService_PushMetricsBatch_Handler(srv interface{}, ctx context
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var MetricsIngestService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "nodejournal.metrics.v1.MetricsIngestService",
+	ServiceName: "swarm_deploy.nodejournal.metrics.v1.MetricsIngestService",
 	HandlerType: (*MetricsIngestServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{
@@ -121,9 +121,9 @@ var MetricsIngestService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
-	ResourceProfileService_GetServiceResourceProfile_FullMethodName = "/nodejournal.metrics.v1.ResourceProfileService/GetServiceResourceProfile"
-	ResourceProfileService_GetContainerTimeline_FullMethodName      = "/nodejournal.metrics.v1.ResourceProfileService/GetContainerTimeline"
-	ResourceProfileService_GetNodeTopConsumers_FullMethodName       = "/nodejournal.metrics.v1.ResourceProfileService/GetNodeTopConsumers"
+	ResourceProfileService_GetServiceResourceProfile_FullMethodName = "/swarm_deploy.nodejournal.metrics.v1.ResourceProfileService/GetServiceResourceProfile"
+	ResourceProfileService_GetContainerTimeline_FullMethodName      = "/swarm_deploy.nodejournal.metrics.v1.ResourceProfileService/GetContainerTimeline"
+	ResourceProfileService_GetNodeTopConsumers_FullMethodName       = "/swarm_deploy.nodejournal.metrics.v1.ResourceProfileService/GetNodeTopConsumers"
 )
 
 // ResourceProfileServiceClient is the client API for ResourceProfileService service.
@@ -279,7 +279,7 @@ func _ResourceProfileService_GetNodeTopConsumers_Handler(srv interface{}, ctx co
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
 var ResourceProfileService_ServiceDesc = grpc.ServiceDesc{
-	ServiceName: "nodejournal.metrics.v1.ResourceProfileService",
+	ServiceName: "swarm_deploy.nodejournal.metrics.v1.ResourceProfileService",
 	HandlerType: (*ResourceProfileServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
 		{

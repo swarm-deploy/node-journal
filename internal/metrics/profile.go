@@ -56,7 +56,7 @@ func (s *Service) Profile(ctx context.Context, service string, now time.Time, wi
 			p.DetailThrough = now
 		}
 	}
-	if window <= WarmWindow {
+	if window <= min(WarmWindow, s.warmRetention) {
 		p.Hour = Summarize(rows)
 	} else {
 		hours, e := s.repo.Cold(ctx, service, from.Truncate(time.Hour).Unix(), now.Truncate(time.Hour).Unix()-1)

@@ -99,3 +99,27 @@ func TestResourceMetricsConfiguration(t *testing.T) {
 		assert.Error(t, err)
 	}
 }
+
+func TestResourceMetricsWarmRetentionMinimum(t *testing.T) {
+	for _, tc := range []struct {
+		retention string
+		valid     bool
+	}{
+		{"30m", false},
+		{"59m59s", false},
+		{"1h", true},
+		{"24h", true},
+		{"72h", true},
+	} {
+		t.Run(tc.retention, func(t *testing.T) {
+			c, err := Load(strings.NewReader("resource_metrics:\n  warm_retention: " + tc.retention + "\n"))
+			if tc.valid {
+				require.NoError(t, err)
+				assert.NoError(t, c.Validate())
+			} else {
+				require.ErrorContains(t, err, "resource_metrics.warm_retention must be at least 1h")
+				assert.Error(t, c.Validate())
+			}
+		})
+	}
+}

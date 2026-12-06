@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// Run aligns flushes to five-minute boundaries. Maintenance has its own worker
-// so catching up on pending hours cannot postpone the next scheduled flush.
+// Run aligns flushes to five-minute boundaries plus FlushGrace. Maintenance has
+// its own worker so catching up cannot postpone the next scheduled flush.
 func (s *Service) Run(ctx context.Context, coldRetention time.Duration, log *slog.Logger) {
 	maintenance := make(chan struct{}, 1)
 	done := make(chan struct{})
@@ -18,7 +18,7 @@ func (s *Service) Run(ctx context.Context, coldRetention time.Duration, log *slo
 	defer func() { <-done }()
 	maintenance <- struct{}{}
 	for {
-		next := time.Now().Truncate(BucketWidth).Add(BucketWidth)
+		next := nextFlush(time.Now())
 		timer := time.NewTimer(time.Until(next))
 		select {
 		case <-ctx.Done():
@@ -49,6 +49,19 @@ func (s *Service) Run(ctx context.Context, coldRetention time.Duration, log *slo
 	}
 }
 
+func nextFlush(now time.Time) time.Time {
+	return now.Add(-FlushGrace).Truncate(BucketWidth).Add(BucketWidth + FlushGrace)
+}
+
+func warmCutoff(now time.Time, retention time.Duration) time.Time {
+	cutoff := now.Add(-retention)
+	// During grace, the preceding hour still has an unfinished bucket too.
+	if hour := now.Add(-FlushGrace).Truncate(time.Hour); cutoff.After(hour) {
+		return hour
+	}
+	return cutoff
+}
+
 func (s *Service) runMaintenance(ctx context.Context, notifications <-chan struct{}, coldRetention time.Duration, log *slog.Logger) {
 	var maintained time.Time
 	for {
@@ -58,13 +71,15 @@ func (s *Service) runMaintenance(ctx context.Context, notifications <-chan struc
 		case <-notifications:
 		}
 		now := time.Now()
-		hour := now.Truncate(time.Hour)
+		// Startup can occur inside the grace period for the previous hour.
+		// Only compress hours whose last bucket can already be finalized.
+		hour := now.Add(-FlushGrace).Truncate(time.Hour)
 		if maintained.Equal(hour) {
 			continue
 		}
-		err := s.repo.Downsample(ctx, now)
+		err := s.repo.Downsample(ctx, hour)
 		if err == nil {
-			err = s.repo.Retain(ctx, now.Add(-s.warmRetention), now.Add(-coldRetention), now.Add(-HeadroomTTL))
+			err = s.repo.Retain(ctx, warmCutoff(now, s.warmRetention), now.Add(-coldRetention), now.Add(-HeadroomTTL))
 		}
 		if err != nil {
 			if ctx.Err() == nil {

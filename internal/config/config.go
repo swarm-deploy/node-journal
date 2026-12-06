@@ -43,7 +43,7 @@ type ResourceMetrics struct {
 	Enabled bool `yaml:"enabled"`
 	// Path overrides the default metrics.db beside the event journal.
 	Path string `yaml:"path"`
-	// WarmRetention is the lifetime of per-container five-minute buckets.
+	// WarmRetention is the lifetime of per-container five-minute buckets, at least one hour.
 	WarmRetention specw.Duration `yaml:"warm_retention"`
 	// ColdRetention is the lifetime of hourly workload profiles.
 	ColdRetention specw.Duration `yaml:"cold_retention"`
@@ -141,6 +141,9 @@ func (c Config) Validate() error {
 		}
 		if c.ResourceMetrics.WarmRetention.Value <= 0 || c.ResourceMetrics.ColdRetention.Value <= 0 {
 			return fmt.Errorf("resource metrics retention periods must be positive")
+		}
+		if c.ResourceMetrics.WarmRetention.Value < time.Hour {
+			return fmt.Errorf("resource_metrics.warm_retention must be at least 1h")
 		}
 		a, err := filepath.Abs(c.Database.DSN)
 		if err != nil {

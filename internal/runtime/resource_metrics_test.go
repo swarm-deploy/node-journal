@@ -29,7 +29,7 @@ func TestResourceRPCsMergeWarmAndHot(t *testing.T) {
 		}}
 	_, err := push.PushMetricsBatch(ctx, req)
 	require.NoError(t, err)
-	require.NoError(t, s.Flush(ctx, now, false))
+	require.NoError(t, s.Flush(ctx, now.Add(metrics.FlushGrace), false))
 	req.CollectedAt = timestamppb.New(now)
 	req.Samples[0].CpuCores = 5
 	for range 2 {
@@ -101,5 +101,99 @@ func TestResourceModeRegistration(t *testing.T) {
 				assert.Equal(t, codes.Unimplemented, status.Code(err))
 			}
 		})
+	}
+}
+
+func TestResourceRPCGraceAndSealedBatch(t *testing.T) {
+	conn, s := startResourceTestServer(t, "all", true)
+	ctx := t.Context()
+	push := pb.NewMetricsIngestServiceClient(conn)
+	read := pb.NewResourceProfileServiceClient(conn)
+	boundary := time.Now().Truncate(metrics.BucketWidth)
+	req := &pb.PushMetricsBatchRequest{
+		NodeId: "n", CollectedAt: timestamppb.New(boundary.Add(-2 * time.Second)),
+		Headroom: &pb.NodeHeadroom{TotalCpuCores: 8, FreeCpuCores: 3},
+		Samples:  []*pb.ContainerSample{{ContainerId: "c", TaskId: "t", WorkloadName: "web", Kind: pb.ContainerKind_SWARM_TASK, CpuCores: 1, OomKillsDelta: 1}},
+	}
+	_, err := push.PushMetricsBatch(ctx, req)
+	require.NoError(t, err)
+	for _, elapsed := range []time.Duration{0, metrics.FlushGrace - time.Nanosecond} {
+		require.NoError(t, s.Flush(ctx, boundary.Add(elapsed), false))
+		req.CollectedAt = timestamppb.New(boundary.Add(-time.Second))
+		req.Headroom.FreeCpuCores = 6
+		req.Samples[0].CpuCores = 3
+		req.Samples[0].OomKillsDelta = 2
+		_, err = push.PushMetricsBatch(ctx, req)
+		require.NoError(t, err)
+	}
+	require.NoError(t, s.Flush(ctx, boundary.Add(metrics.FlushGrace), false))
+	req.CollectedAt = timestamppb.New(boundary.Add(-time.Nanosecond))
+	req.Headroom.FreeCpuCores = 7
+	req.Samples[0].OomKillsDelta = 99
+	_, err = push.PushMetricsBatch(ctx, req)
+	assert.Equal(t, codes.FailedPrecondition, status.Code(err))
+	rows, err := s.Rows(ctx, metrics.Filter{ID: "c", To: boundary.Unix()})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.EqualValues(t, 2, rows[0].Count)
+	assert.EqualValues(t, 3, rows[0].OOM)
+	assert.EqualValues(t, 2, rows[0].CPUAvg)
+	// Query headroom at the simulated flush time so this check is independent
+	// of how far the wall clock has progressed through the current interval.
+	nodes, err := s.LiveNodes(ctx, boundary.Add(metrics.FlushGrace))
+	require.NoError(t, err)
+	require.Len(t, nodes, 1)
+	assert.EqualValues(t, 6, nodes[0].FreeCPU)
+	assert.Equal(t, boundary.Add(-time.Second).UnixNano(), nodes[0].Updated)
+	timeline, err := read.GetContainerTimeline(ctx, &pb.GetContainerTimelineRequest{
+		Selector: &pb.GetContainerTimelineRequest_TaskId{TaskId: "t"}, Window: durationpb.New(time.Hour),
+	})
+	require.NoError(t, err)
+	require.Len(t, timeline.Points, 1)
+	assert.EqualValues(t, 3, timeline.Points[0].OomKills)
+}
+
+func TestContainerTimelineNotFound(t *testing.T) {
+	conn, _ := startResourceTestServer(t, "all", true)
+	read := pb.NewResourceProfileServiceClient(conn)
+	for _, req := range []*pb.GetContainerTimelineRequest{
+		{Selector: &pb.GetContainerTimelineRequest_TaskId{TaskId: "missing-task"}, Window: durationpb.New(time.Hour)},
+		{Selector: &pb.GetContainerTimelineRequest_ContainerId{ContainerId: "missing-container"}, Window: durationpb.New(time.Hour)},
+	} {
+		_, err := read.GetContainerTimeline(t.Context(), req)
+		assert.Equal(t, codes.NotFound, status.Code(err))
+	}
+}
+
+func TestContainerTimelineSelectsLatestContainerForTask(t *testing.T) {
+	conn, s := startResourceTestServer(t, "all", true)
+	ctx := t.Context()
+	push := pb.NewMetricsIngestServiceClient(conn)
+	read := pb.NewResourceProfileServiceClient(conn)
+	boundary := time.Now().Truncate(metrics.BucketWidth)
+	// The older ID sorts after the new ID, so freshness must use bucket time.
+	for i, id := range []string{"z-old", "a-new"} {
+		at := boundary.Add(time.Duration(i-1) * metrics.BucketWidth)
+		_, err := push.PushMetricsBatch(ctx, &pb.PushMetricsBatchRequest{
+			NodeId: "n", CollectedAt: timestamppb.New(at), Headroom: &pb.NodeHeadroom{},
+			Samples: []*pb.ContainerSample{{ContainerId: id, TaskId: "t", WorkloadName: "web", Kind: pb.ContainerKind_SWARM_TASK, CpuCores: float64(i + 1)}},
+		})
+		require.NoError(t, err)
+		if i == 0 {
+			require.NoError(t, s.Flush(ctx, boundary.Add(metrics.FlushGrace), false))
+		}
+	}
+	for _, persisted := range []bool{false, true} {
+		if persisted {
+			require.NoError(t, s.Flush(ctx, boundary.Add(metrics.BucketWidth+metrics.FlushGrace), false))
+		}
+		timeline, err := read.GetContainerTimeline(ctx, &pb.GetContainerTimelineRequest{
+			Selector: &pb.GetContainerTimelineRequest_TaskId{TaskId: "t"}, Window: durationpb.New(time.Hour),
+		})
+		require.NoError(t, err)
+		require.Len(t, timeline.Points, 1)
+		assert.Equal(t, "a-new", timeline.Container.ContainerId)
+		assert.Equal(t, boundary.Unix(), timeline.Points[0].BucketTs.Seconds)
+		assert.EqualValues(t, 2, timeline.Points[0].CpuAvg)
 	}
 }

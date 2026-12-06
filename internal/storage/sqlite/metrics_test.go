@@ -4,7 +4,9 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"io"
 	"io/fs"
+	"log/slog"
 	"path/filepath"
 	"runtime"
 	"sync"
@@ -235,7 +237,7 @@ func TestConcurrentResourceReadersAndWriter(t *testing.T) {
 					return
 				}
 			}
-			if err := s.Flush(ctx, at.Add(metrics.BucketWidth), false); err != nil {
+			if err := s.Flush(ctx, at.Add(metrics.BucketWidth+metrics.FlushGrace), false); err != nil {
 				errs <- err
 				return
 			}
@@ -271,7 +273,7 @@ func TestLongProfileKeepsHourlyTotalsAndIdentifiesRecentLeaks(t *testing.T) {
 		require.NoError(t, pushMetric(s, old.Add(offset), "old", metrics.Swarm, 3, 200, 1))
 		require.NoError(t, pushMetric(s, recent.Add(offset), "new", metrics.Swarm, 1, 100+float64(i), 0))
 	}
-	require.NoError(t, s.Flush(ctx, now, false))
+	require.NoError(t, s.Flush(ctx, now.Add(metrics.FlushGrace), false))
 	require.NoError(t, store.Downsample(ctx, now))
 	require.NoError(t, store.Retain(ctx, now.Add(-72*time.Hour), now.Add(-30*24*time.Hour), now.Add(-metrics.HeadroomTTL)))
 	p, err := s.Profile(ctx, "web", now, 7*24*time.Hour)
@@ -299,4 +301,186 @@ func TestLongProfileKeepsHourlyTotalsAndIdentifiesRecentLeaks(t *testing.T) {
 	assert.Equal(t, metrics.Stable, cold.Trend)
 	assert.Empty(t, cold.Leaks)
 	assert.True(t, cold.DetailFrom.IsZero())
+}
+
+func TestFlushGraceAcceptsBoundarySamples(t *testing.T) {
+	boundary := time.Date(2026, time.December, 6, 12, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name    string
+		elapsed time.Duration
+		sealed  bool
+	}{
+		{"boundary", 0, false},
+		{"inside grace", metrics.FlushGrace / 2, false},
+		{"end of grace", metrics.FlushGrace - time.Nanosecond, false},
+		{"grace expired", metrics.FlushGrace, true},
+		{"after grace", metrics.FlushGrace + time.Nanosecond, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			ctx := t.Context()
+			store, s := resourceStore(t, filepath.Join(t.TempDir(), "metrics.db"), true)
+			require.NoError(t, pushMetric(s, boundary.Add(-2*time.Second), "a", metrics.Swarm, 1, 10, 1))
+			require.NoError(t, s.Flush(ctx, boundary.Add(tc.elapsed), false))
+			err := pushMetric(s, boundary.Add(-time.Second), "a", metrics.Swarm, 3, 30, 2)
+			if tc.sealed {
+				require.ErrorIs(t, err, metrics.ErrSealed)
+			} else {
+				require.NoError(t, err)
+				// A retry inside grace must still replace the same observation.
+				require.NoError(t, pushMetric(s, boundary.Add(-time.Second), "a", metrics.Swarm, 3, 30, 2))
+				stored, err := store.Warm(ctx, metrics.Filter{To: boundary.Unix()})
+				require.NoError(t, err)
+				assert.Empty(t, stored)
+			}
+			require.NoError(t, s.Flush(ctx, boundary.Add(metrics.FlushGrace), false))
+			rows, err := store.Warm(ctx, metrics.Filter{To: boundary.Unix()})
+			require.NoError(t, err)
+			require.Len(t, rows, 1)
+			nodes, err := s.LiveNodes(ctx, boundary.Add(metrics.FlushGrace))
+			require.NoError(t, err)
+			require.Len(t, nodes, 1)
+			if tc.sealed {
+				assert.EqualValues(t, 1, rows[0].Count)
+				assert.EqualValues(t, 1, rows[0].OOM)
+				assert.Equal(t, boundary.Add(-2*time.Second).UnixNano(), nodes[0].Updated)
+			} else {
+				assert.EqualValues(t, 2, rows[0].Count)
+				assert.EqualValues(t, 3, rows[0].OOM)
+				assert.EqualValues(t, 2, rows[0].CPUAvg)
+				assert.Equal(t, boundary.Add(-time.Second).UnixNano(), nodes[0].Updated)
+			}
+		})
+	}
+}
+
+func TestFinalFlushCheckpointsBothBucketsDuringGrace(t *testing.T) {
+	ctx := t.Context()
+	store, s := resourceStore(t, filepath.Join(t.TempDir(), "metrics.db"), true)
+	boundary := time.Date(2026, time.December, 6, 12, 0, 0, 0, time.UTC)
+	for _, at := range []time.Time{boundary.Add(-time.Second), boundary} {
+		require.NoError(t, pushMetric(s, at, "a", metrics.Swarm, 1, 10, 2))
+	}
+	require.NoError(t, s.Flush(ctx, boundary.Add(metrics.FlushGrace-time.Nanosecond), true))
+	open, _, err := store.Restore(ctx)
+	require.NoError(t, err)
+	require.Len(t, open, 2)
+	for _, b := range open {
+		assert.GreaterOrEqual(t, b.TS, boundary.Add(-metrics.BucketWidth).Unix())
+		assert.Len(t, b.Points, 1)
+	}
+	rows, err := store.Warm(ctx, metrics.Filter{To: boundary.Unix()})
+	require.NoError(t, err)
+	assert.Len(t, rows, 2)
+	// Expiry removes only the preceding bucket's checkpoint.
+	require.NoError(t, s.Flush(ctx, boundary.Add(metrics.FlushGrace), false))
+	open, _, err = store.Restore(ctx)
+	require.NoError(t, err)
+	require.Len(t, open, 1)
+	assert.Equal(t, boundary.Unix(), open[0].TS)
+}
+
+func TestRestartFinalizesExpiredCheckpoints(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "metrics.db")
+	store, s := resourceStore(t, path, true)
+	now := time.Now()
+	old := now.Truncate(time.Hour).Add(-2 * time.Hour)
+	current := now.Truncate(metrics.BucketWidth)
+	require.NoError(t, pushMetric(s, old, "old", metrics.Swarm, 1, 10, 2))
+	require.NoError(t, pushMetric(s, old.Add(time.Second), "old", metrics.Swarm, 3, 30, 1))
+	require.NoError(t, pushMetric(s, current, "current", metrics.Swarm, 5, 50, 0))
+	// Checkpoint with a historical clock to model downtime for the older bucket
+	// while also exercising preservation of a bucket still open on restart.
+	require.NoError(t, s.Flush(ctx, old.Add(metrics.BucketWidth+metrics.FlushGrace-time.Nanosecond), true))
+	require.NoError(t, store.Close())
+	store, s = resourceStore(t, path, true)
+	open, _, err := store.Restore(ctx)
+	require.NoError(t, err)
+	require.Len(t, open, 1)
+	assert.Equal(t, "current", open[0].ID)
+	assert.ErrorIs(t, pushMetric(s, old, "old", metrics.Swarm, 9, 90, 9), metrics.ErrSealed)
+	require.NoError(t, pushMetric(s, current.Add(time.Second), "current", metrics.Swarm, 7, 70, 1))
+	rows, err := s.Rows(ctx, metrics.Filter{To: now.Add(metrics.BucketWidth).Unix()})
+	require.NoError(t, err)
+	require.Len(t, rows, 2)
+	assert.EqualValues(t, 2, rows[0].Count)
+	assert.EqualValues(t, 3, rows[0].OOM)
+	assert.EqualValues(t, 30, rows[0].MemP95)
+	assert.EqualValues(t, 2, rows[1].Count)
+	require.NoError(t, store.Downsample(ctx, now))
+	hours, err := store.Cold(ctx, "web", old.Unix(), old.Unix())
+	require.NoError(t, err)
+	require.Len(t, hours, 1)
+	assert.EqualValues(t, 2, hours[0].Count)
+	assert.EqualValues(t, 3, hours[0].OOM)
+}
+
+func TestProfileUsesColdBeyondWarmRetention(t *testing.T) {
+	ctx := t.Context()
+	store, _ := resourceStore(t, filepath.Join(t.TempDir(), "metrics.db"), true)
+	s, err := metrics.NewService(ctx, store, 24*time.Hour, true)
+	require.NoError(t, err)
+	now := time.Now().Truncate(time.Hour)
+	old, recent := now.Add(-36*time.Hour), now.Add(-time.Hour)
+	require.NoError(t, pushMetric(s, old, "old", metrics.Swarm, 3, 300, 2))
+	require.NoError(t, pushMetric(s, recent, "recent", metrics.Swarm, 1, 100, 1))
+	require.NoError(t, s.Flush(ctx, now.Add(metrics.FlushGrace), false))
+	require.NoError(t, store.Downsample(ctx, now))
+	require.NoError(t, store.Retain(ctx, now.Add(-24*time.Hour), now.Add(-30*24*time.Hour), now))
+	require.NoError(t, pushMetric(s, now, "hot", metrics.Swarm, 9, 900, 4))
+	for _, tc := range []struct {
+		window time.Duration
+		count  int64
+		oom    int64
+		cpu    float64
+	}{
+		{24 * time.Hour, 2, 5, 5},
+		{24*time.Hour + time.Second, 1, 1, 1},
+		{48 * time.Hour, 2, 3, 2},
+	} {
+		t.Run(tc.window.String(), func(t *testing.T) {
+			p, err := s.Profile(ctx, "web", now, tc.window)
+			require.NoError(t, err)
+			assert.Equal(t, tc.count, p.Count)
+			assert.Equal(t, tc.oom, p.OOM)
+			assert.Equal(t, tc.cpu, p.CPUAvg)
+			assert.Equal(t, 2, p.Observed)
+			assert.True(t, recent.Equal(p.DetailFrom))
+		})
+	}
+}
+
+func TestMaintenanceRetainsUnfinishedHour(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	store, _ := resourceStore(t, filepath.Join(t.TempDir(), "metrics.db"), true)
+	// Exercise the defensive boundary independently of configuration validation.
+	s, err := metrics.NewService(ctx, store, 0, true)
+	require.NoError(t, err)
+	hour := time.Now().Truncate(time.Hour)
+	old := hour.Add(-2 * time.Hour)
+	require.NoError(t, pushMetric(s, old, "old", metrics.Swarm, 1, 10, 1))
+	require.NoError(t, pushMetric(s, hour, "current", metrics.Swarm, 3, 30, 2))
+	require.NoError(t, s.Flush(ctx, time.Now(), true))
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		s.Run(ctx, 30*24*time.Hour, slog.New(slog.NewJSONHandler(io.Discard, nil)))
+	}()
+	defer func() { cancel(); <-done }()
+	require.Eventually(t, func() bool {
+		rows, err := store.Warm(ctx, metrics.Filter{ID: "old", To: hour.Unix()})
+		return err == nil && len(rows) == 0
+	}, 5*time.Second, 10*time.Millisecond)
+	rows, err := store.Warm(ctx, metrics.Filter{ID: "current", To: hour.Unix()})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	assert.EqualValues(t, 2, rows[0].OOM)
+	// The retained row can still be compressed when its hour completes.
+	require.NoError(t, store.Downsample(ctx, hour.Add(time.Hour)))
+	hours, err := store.Cold(ctx, "web", hour.Unix(), hour.Unix())
+	require.NoError(t, err)
+	require.Len(t, hours, 1)
+	assert.EqualValues(t, 1, hours[0].Count)
+	assert.EqualValues(t, 2, hours[0].OOM)
 }

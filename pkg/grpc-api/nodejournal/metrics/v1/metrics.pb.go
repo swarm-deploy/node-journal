@@ -307,7 +307,7 @@ func (x *LiveNodeHeadroom) GetHeadroom() *NodeHeadroom {
 type ContainerSample struct {
 	state             protoimpl.MessageState `protogen:"open.v1"`
 	ContainerId       string                 `protobuf:"bytes,1,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Kind              ContainerKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=nodejournal.metrics.v1.ContainerKind" json:"kind,omitempty"`
+	Kind              ContainerKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=swarm_deploy.nodejournal.metrics.v1.ContainerKind" json:"kind,omitempty"`
 	WorkloadName      string                 `protobuf:"bytes,3,opt,name=workload_name,json=workloadName,proto3" json:"workload_name,omitempty"`
 	TaskId            string                 `protobuf:"bytes,4,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	Slot              uint32                 `protobuf:"varint,5,opt,name=slot,proto3" json:"slot,omitempty"`
@@ -665,7 +665,7 @@ type GetServiceResourceProfileResponse struct {
 	OomKillsTotal      uint64                 `protobuf:"varint,8,opt,name=oom_kills_total,json=oomKillsTotal,proto3" json:"oom_kills_total,omitempty"`
 	ObservedContainers uint64                 `protobuf:"varint,9,opt,name=observed_containers,json=observedContainers,proto3" json:"observed_containers,omitempty"`
 	ActiveTasksMax     uint64                 `protobuf:"varint,10,opt,name=active_tasks_max,json=activeTasksMax,proto3" json:"active_tasks_max,omitempty"`
-	MemTrend           MemoryTrend            `protobuf:"varint,11,opt,name=mem_trend,json=memTrend,proto3,enum=nodejournal.metrics.v1.MemoryTrend" json:"mem_trend,omitempty"`
+	MemTrend           MemoryTrend            `protobuf:"varint,11,opt,name=mem_trend,json=memTrend,proto3,enum=swarm_deploy.nodejournal.metrics.v1.MemoryTrend" json:"mem_trend,omitempty"`
 	MemSkewRatio       float64                `protobuf:"fixed64,12,opt,name=mem_skew_ratio,json=memSkewRatio,proto3" json:"mem_skew_ratio,omitempty"`
 	CpuSkewRatio       float64                `protobuf:"fixed64,13,opt,name=cpu_skew_ratio,json=cpuSkewRatio,proto3" json:"cpu_skew_ratio,omitempty"`
 	LeakingContainers  []*LeakingContainer    `protobuf:"bytes,14,rep,name=leaking_containers,json=leakingContainers,proto3" json:"leaking_containers,omitempty"`
@@ -922,7 +922,7 @@ func (*GetContainerTimelineRequest_ContainerId) isGetContainerTimelineRequest_Se
 type ContainerMetadata struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ContainerId   string                 `protobuf:"bytes,1,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Kind          ContainerKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=nodejournal.metrics.v1.ContainerKind" json:"kind,omitempty"`
+	Kind          ContainerKind          `protobuf:"varint,2,opt,name=kind,proto3,enum=swarm_deploy.nodejournal.metrics.v1.ContainerKind" json:"kind,omitempty"`
 	WorkloadName  string                 `protobuf:"bytes,3,opt,name=workload_name,json=workloadName,proto3" json:"workload_name,omitempty"`
 	TaskId        string                 `protobuf:"bytes,4,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
 	Slot          uint32                 `protobuf:"varint,5,opt,name=slot,proto3" json:"slot,omitempty"`
@@ -1152,7 +1152,7 @@ type GetNodeTopConsumersRequest struct {
 	NodeId        string                 `protobuf:"bytes,1,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	Window        *durationpb.Duration   `protobuf:"bytes,2,opt,name=window,proto3" json:"window,omitempty"`
 	Limit         uint32                 `protobuf:"varint,3,opt,name=limit,proto3" json:"limit,omitempty"` // Zero selects the default of 10.
-	SortBy        ConsumerSort           `protobuf:"varint,4,opt,name=sort_by,json=sortBy,proto3,enum=nodejournal.metrics.v1.ConsumerSort" json:"sort_by,omitempty"`
+	SortBy        ConsumerSort           `protobuf:"varint,4,opt,name=sort_by,json=sortBy,proto3,enum=swarm_deploy.nodejournal.metrics.v1.ConsumerSort" json:"sort_by,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1339,19 +1339,19 @@ var File_nodejournal_metrics_v1_metrics_proto protoreflect.FileDescriptor
 
 const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\n" +
-	"$nodejournal/metrics/v1/metrics.proto\x12\x16nodejournal.metrics.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\x01\n" +
+	"$nodejournal/metrics/v1/metrics.proto\x12#swarm_deploy.nodejournal.metrics.v1\x1a\x1egoogle/protobuf/duration.proto\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb4\x01\n" +
 	"\fNodeHeadroom\x12&\n" +
 	"\x0ftotal_cpu_cores\x18\x01 \x01(\x01R\rtotalCpuCores\x12$\n" +
 	"\x0efree_cpu_cores\x18\x02 \x01(\x01R\ffreeCpuCores\x12&\n" +
 	"\x0ftotal_mem_bytes\x18\x03 \x01(\x04R\rtotalMemBytes\x12.\n" +
-	"\x13available_mem_bytes\x18\x04 \x01(\x04R\x11availableMemBytes\"\xac\x01\n" +
+	"\x13available_mem_bytes\x18\x04 \x01(\x04R\x11availableMemBytes\"\xb9\x01\n" +
 	"\x10LiveNodeHeadroom\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12=\n" +
-	"\fcollected_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12@\n" +
-	"\bheadroom\x18\x03 \x01(\v2$.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\"\x88\x03\n" +
+	"\fcollected_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12M\n" +
+	"\bheadroom\x18\x03 \x01(\v21.swarm_deploy.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\"\x95\x03\n" +
 	"\x0fContainerSample\x12!\n" +
-	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x129\n" +
-	"\x04kind\x18\x02 \x01(\x0e2%.nodejournal.metrics.v1.ContainerKindR\x04kind\x12#\n" +
+	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x12F\n" +
+	"\x04kind\x18\x02 \x01(\x0e22.swarm_deploy.nodejournal.metrics.v1.ContainerKindR\x04kind\x12#\n" +
 	"\rworkload_name\x18\x03 \x01(\tR\fworkloadName\x12\x17\n" +
 	"\atask_id\x18\x04 \x01(\tR\x06taskId\x12\x12\n" +
 	"\x04slot\x18\x05 \x01(\rR\x04slot\x12\x1b\n" +
@@ -1360,12 +1360,12 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\x11mem_current_bytes\x18\b \x01(\x04R\x0fmemCurrentBytes\x12$\n" +
 	"\x0emem_peak_bytes\x18\t \x01(\x04R\fmemPeakBytes\x12&\n" +
 	"\x0foom_kills_delta\x18\n" +
-	" \x01(\rR\roomKillsDelta\"\xf6\x01\n" +
+	" \x01(\rR\roomKillsDelta\"\x90\x02\n" +
 	"\x17PushMetricsBatchRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12=\n" +
-	"\fcollected_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12@\n" +
-	"\bheadroom\x18\x03 \x01(\v2$.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\x12A\n" +
-	"\asamples\x18\x04 \x03(\v2'.nodejournal.metrics.v1.ContainerSampleR\asamples\"\x1a\n" +
+	"\fcollected_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\vcollectedAt\x12M\n" +
+	"\bheadroom\x18\x03 \x01(\v21.swarm_deploy.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\x12N\n" +
+	"\asamples\x18\x04 \x03(\v24.swarm_deploy.nodejournal.metrics.v1.ContainerSampleR\asamples\"\x1a\n" +
 	"\x18PushMetricsBatchResponse\"x\n" +
 	" GetServiceResourceProfileRequest\x12!\n" +
 	"\fservice_name\x18\x01 \x01(\tR\vserviceName\x121\n" +
@@ -1375,7 +1375,7 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\atask_id\x18\x02 \x01(\tR\x06taskId\x12\x17\n" +
 	"\anode_id\x18\x03 \x01(\tR\x06nodeId\x12)\n" +
 	"\x11slope_mb_per_hour\x18\x04 \x01(\x01R\x0eslopeMbPerHour\x12\x1b\n" +
-	"\tr_squared\x18\x05 \x01(\x01R\brSquared\"\xd9\x06\n" +
+	"\tr_squared\x18\x05 \x01(\x01R\brSquared\"\x80\a\n" +
 	"!GetServiceResourceProfileResponse\x12\x17\n" +
 	"\acpu_avg\x18\x01 \x01(\x01R\x06cpuAvg\x12\x17\n" +
 	"\acpu_p95\x18\x02 \x01(\x01R\x06cpuP95\x12\x17\n" +
@@ -1390,12 +1390,12 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\x0foom_kills_total\x18\b \x01(\x04R\roomKillsTotal\x12/\n" +
 	"\x13observed_containers\x18\t \x01(\x04R\x12observedContainers\x12(\n" +
 	"\x10active_tasks_max\x18\n" +
-	" \x01(\x04R\x0eactiveTasksMax\x12@\n" +
-	"\tmem_trend\x18\v \x01(\x0e2#.nodejournal.metrics.v1.MemoryTrendR\bmemTrend\x12$\n" +
+	" \x01(\x04R\x0eactiveTasksMax\x12M\n" +
+	"\tmem_trend\x18\v \x01(\x0e20.swarm_deploy.nodejournal.metrics.v1.MemoryTrendR\bmemTrend\x12$\n" +
 	"\x0emem_skew_ratio\x18\f \x01(\x01R\fmemSkewRatio\x12$\n" +
-	"\x0ecpu_skew_ratio\x18\r \x01(\x01R\fcpuSkewRatio\x12W\n" +
-	"\x12leaking_containers\x18\x0e \x03(\v2(.nodejournal.metrics.v1.LeakingContainerR\x11leakingContainers\x12O\n" +
-	"\x0enodes_headroom\x18\x0f \x03(\v2(.nodejournal.metrics.v1.LiveNodeHeadroomR\rnodesHeadroom\x12N\n" +
+	"\x0ecpu_skew_ratio\x18\r \x01(\x01R\fcpuSkewRatio\x12d\n" +
+	"\x12leaking_containers\x18\x0e \x03(\v25.swarm_deploy.nodejournal.metrics.v1.LeakingContainerR\x11leakingContainers\x12\\\n" +
+	"\x0enodes_headroom\x18\x0f \x03(\v25.swarm_deploy.nodejournal.metrics.v1.LiveNodeHeadroomR\rnodesHeadroom\x12N\n" +
 	"\x15container_detail_from\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampR\x13containerDetailFrom\x12T\n" +
 	"\x18container_detail_through\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampR\x16containerDetailThrough\"\x9c\x01\n" +
 	"\x1bGetContainerTimelineRequest\x12\x19\n" +
@@ -1403,10 +1403,10 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\fcontainer_id\x18\x02 \x01(\tH\x00R\vcontainerId\x121\n" +
 	"\x06window\x18\x03 \x01(\v2\x19.google.protobuf.DurationR\x06windowB\n" +
 	"\n" +
-	"\bselector\"\xdc\x01\n" +
+	"\bselector\"\xe9\x01\n" +
 	"\x11ContainerMetadata\x12!\n" +
-	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x129\n" +
-	"\x04kind\x18\x02 \x01(\x0e2%.nodejournal.metrics.v1.ContainerKindR\x04kind\x12#\n" +
+	"\fcontainer_id\x18\x01 \x01(\tR\vcontainerId\x12F\n" +
+	"\x04kind\x18\x02 \x01(\x0e22.swarm_deploy.nodejournal.metrics.v1.ContainerKindR\x04kind\x12#\n" +
 	"\rworkload_name\x18\x03 \x01(\tR\fworkloadName\x12\x17\n" +
 	"\atask_id\x18\x04 \x01(\tR\x06taskId\x12\x12\n" +
 	"\x04slot\x18\x05 \x01(\rR\x04slot\x12\x17\n" +
@@ -1420,25 +1420,25 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"mem_avg_mb\x18\x05 \x01(\x01R\bmemAvgMb\x12\x1c\n" +
 	"\n" +
 	"mem_max_mb\x18\x06 \x01(\x01R\bmemMaxMb\x12\x1b\n" +
-	"\toom_kills\x18\a \x01(\x04R\boomKills\"\xa6\x01\n" +
-	"\x1cGetContainerTimelineResponse\x12G\n" +
-	"\tcontainer\x18\x01 \x01(\v2).nodejournal.metrics.v1.ContainerMetadataR\tcontainer\x12=\n" +
-	"\x06points\x18\x02 \x03(\v2%.nodejournal.metrics.v1.TimelinePointR\x06points\"\xbd\x01\n" +
+	"\toom_kills\x18\a \x01(\x04R\boomKills\"\xc0\x01\n" +
+	"\x1cGetContainerTimelineResponse\x12T\n" +
+	"\tcontainer\x18\x01 \x01(\v26.swarm_deploy.nodejournal.metrics.v1.ContainerMetadataR\tcontainer\x12J\n" +
+	"\x06points\x18\x02 \x03(\v22.swarm_deploy.nodejournal.metrics.v1.TimelinePointR\x06points\"\xca\x01\n" +
 	"\x1aGetNodeTopConsumersRequest\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x121\n" +
 	"\x06window\x18\x02 \x01(\v2\x19.google.protobuf.DurationR\x06window\x12\x14\n" +
-	"\x05limit\x18\x03 \x01(\rR\x05limit\x12=\n" +
-	"\asort_by\x18\x04 \x01(\x0e2$.nodejournal.metrics.v1.ConsumerSortR\x06sortBy\"\xaa\x01\n" +
-	"\vTopConsumer\x12G\n" +
-	"\tcontainer\x18\x01 \x01(\v2).nodejournal.metrics.v1.ContainerMetadataR\tcontainer\x12\x1c\n" +
+	"\x05limit\x18\x03 \x01(\rR\x05limit\x12J\n" +
+	"\asort_by\x18\x04 \x01(\x0e21.swarm_deploy.nodejournal.metrics.v1.ConsumerSortR\x06sortBy\"\xb7\x01\n" +
+	"\vTopConsumer\x12T\n" +
+	"\tcontainer\x18\x01 \x01(\v26.swarm_deploy.nodejournal.metrics.v1.ContainerMetadataR\tcontainer\x12\x1c\n" +
 	"\n" +
 	"mem_max_mb\x18\x02 \x01(\x01R\bmemMaxMb\x12\x17\n" +
 	"\acpu_max\x18\x03 \x01(\x01R\x06cpuMax\x12\x1b\n" +
-	"\toom_kills\x18\x04 \x01(\x04R\boomKills\"\xa4\x01\n" +
-	"\x1bGetNodeTopConsumersResponse\x12@\n" +
-	"\bheadroom\x18\x01 \x01(\v2$.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\x12C\n" +
+	"\toom_kills\x18\x04 \x01(\x04R\boomKills\"\xbe\x01\n" +
+	"\x1bGetNodeTopConsumersResponse\x12M\n" +
+	"\bheadroom\x18\x01 \x01(\v21.swarm_deploy.nodejournal.metrics.v1.NodeHeadroomR\bheadroom\x12P\n" +
 	"\n" +
-	"containers\x18\x02 \x03(\v2#.nodejournal.metrics.v1.TopConsumerR\n" +
+	"containers\x18\x02 \x03(\v20.swarm_deploy.nodejournal.metrics.v1.TopConsumerR\n" +
 	"containers*\\\n" +
 	"\rContainerKind\x12\x1e\n" +
 	"\x1aCONTAINER_KIND_UNSPECIFIED\x10\x00\x12\x0e\n" +
@@ -1456,13 +1456,13 @@ const file_nodejournal_metrics_v1_metrics_proto_rawDesc = "" +
 	"\fConsumerSort\x12\v\n" +
 	"\aMEM_MAX\x10\x00\x12\v\n" +
 	"\aCPU_MAX\x10\x01\x12\r\n" +
-	"\tOOM_KILLS\x10\x022\x8d\x01\n" +
-	"\x14MetricsIngestService\x12u\n" +
-	"\x10PushMetricsBatch\x12/.nodejournal.metrics.v1.PushMetricsBatchRequest\x1a0.nodejournal.metrics.v1.PushMetricsBatchResponse2\xaf\x03\n" +
-	"\x16ResourceProfileService\x12\x90\x01\n" +
-	"\x19GetServiceResourceProfile\x128.nodejournal.metrics.v1.GetServiceResourceProfileRequest\x1a9.nodejournal.metrics.v1.GetServiceResourceProfileResponse\x12\x81\x01\n" +
-	"\x14GetContainerTimeline\x123.nodejournal.metrics.v1.GetContainerTimelineRequest\x1a4.nodejournal.metrics.v1.GetContainerTimelineResponse\x12~\n" +
-	"\x13GetNodeTopConsumers\x122.nodejournal.metrics.v1.GetNodeTopConsumersRequest\x1a3.nodejournal.metrics.v1.GetNodeTopConsumersResponseBTZRgithub.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1;metricsv1b\x06proto3"
+	"\tOOM_KILLS\x10\x022\xa8\x01\n" +
+	"\x14MetricsIngestService\x12\x8f\x01\n" +
+	"\x10PushMetricsBatch\x12<.swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest\x1a=.swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchResponse2\xfe\x03\n" +
+	"\x16ResourceProfileService\x12\xaa\x01\n" +
+	"\x19GetServiceResourceProfile\x12E.swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileRequest\x1aF.swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse\x12\x9b\x01\n" +
+	"\x14GetContainerTimeline\x12@.swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineRequest\x1aA.swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineResponse\x12\x98\x01\n" +
+	"\x13GetNodeTopConsumers\x12?.swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersRequest\x1a@.swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersResponseBTZRgithub.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1;metricsv1b\x06proto3"
 
 var (
 	file_nodejournal_metrics_v1_metrics_proto_rawDescOnce sync.Once
@@ -1479,58 +1479,58 @@ func file_nodejournal_metrics_v1_metrics_proto_rawDescGZIP() []byte {
 var file_nodejournal_metrics_v1_metrics_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
 var file_nodejournal_metrics_v1_metrics_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_nodejournal_metrics_v1_metrics_proto_goTypes = []any{
-	(ContainerKind)(0),                        // 0: nodejournal.metrics.v1.ContainerKind
-	(MemoryTrend)(0),                          // 1: nodejournal.metrics.v1.MemoryTrend
-	(ConsumerSort)(0),                         // 2: nodejournal.metrics.v1.ConsumerSort
-	(*NodeHeadroom)(nil),                      // 3: nodejournal.metrics.v1.NodeHeadroom
-	(*LiveNodeHeadroom)(nil),                  // 4: nodejournal.metrics.v1.LiveNodeHeadroom
-	(*ContainerSample)(nil),                   // 5: nodejournal.metrics.v1.ContainerSample
-	(*PushMetricsBatchRequest)(nil),           // 6: nodejournal.metrics.v1.PushMetricsBatchRequest
-	(*PushMetricsBatchResponse)(nil),          // 7: nodejournal.metrics.v1.PushMetricsBatchResponse
-	(*GetServiceResourceProfileRequest)(nil),  // 8: nodejournal.metrics.v1.GetServiceResourceProfileRequest
-	(*LeakingContainer)(nil),                  // 9: nodejournal.metrics.v1.LeakingContainer
-	(*GetServiceResourceProfileResponse)(nil), // 10: nodejournal.metrics.v1.GetServiceResourceProfileResponse
-	(*GetContainerTimelineRequest)(nil),       // 11: nodejournal.metrics.v1.GetContainerTimelineRequest
-	(*ContainerMetadata)(nil),                 // 12: nodejournal.metrics.v1.ContainerMetadata
-	(*TimelinePoint)(nil),                     // 13: nodejournal.metrics.v1.TimelinePoint
-	(*GetContainerTimelineResponse)(nil),      // 14: nodejournal.metrics.v1.GetContainerTimelineResponse
-	(*GetNodeTopConsumersRequest)(nil),        // 15: nodejournal.metrics.v1.GetNodeTopConsumersRequest
-	(*TopConsumer)(nil),                       // 16: nodejournal.metrics.v1.TopConsumer
-	(*GetNodeTopConsumersResponse)(nil),       // 17: nodejournal.metrics.v1.GetNodeTopConsumersResponse
+	(ContainerKind)(0),                        // 0: swarm_deploy.nodejournal.metrics.v1.ContainerKind
+	(MemoryTrend)(0),                          // 1: swarm_deploy.nodejournal.metrics.v1.MemoryTrend
+	(ConsumerSort)(0),                         // 2: swarm_deploy.nodejournal.metrics.v1.ConsumerSort
+	(*NodeHeadroom)(nil),                      // 3: swarm_deploy.nodejournal.metrics.v1.NodeHeadroom
+	(*LiveNodeHeadroom)(nil),                  // 4: swarm_deploy.nodejournal.metrics.v1.LiveNodeHeadroom
+	(*ContainerSample)(nil),                   // 5: swarm_deploy.nodejournal.metrics.v1.ContainerSample
+	(*PushMetricsBatchRequest)(nil),           // 6: swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest
+	(*PushMetricsBatchResponse)(nil),          // 7: swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchResponse
+	(*GetServiceResourceProfileRequest)(nil),  // 8: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileRequest
+	(*LeakingContainer)(nil),                  // 9: swarm_deploy.nodejournal.metrics.v1.LeakingContainer
+	(*GetServiceResourceProfileResponse)(nil), // 10: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse
+	(*GetContainerTimelineRequest)(nil),       // 11: swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineRequest
+	(*ContainerMetadata)(nil),                 // 12: swarm_deploy.nodejournal.metrics.v1.ContainerMetadata
+	(*TimelinePoint)(nil),                     // 13: swarm_deploy.nodejournal.metrics.v1.TimelinePoint
+	(*GetContainerTimelineResponse)(nil),      // 14: swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineResponse
+	(*GetNodeTopConsumersRequest)(nil),        // 15: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersRequest
+	(*TopConsumer)(nil),                       // 16: swarm_deploy.nodejournal.metrics.v1.TopConsumer
+	(*GetNodeTopConsumersResponse)(nil),       // 17: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersResponse
 	(*timestamppb.Timestamp)(nil),             // 18: google.protobuf.Timestamp
 	(*durationpb.Duration)(nil),               // 19: google.protobuf.Duration
 }
 var file_nodejournal_metrics_v1_metrics_proto_depIdxs = []int32{
-	18, // 0: nodejournal.metrics.v1.LiveNodeHeadroom.collected_at:type_name -> google.protobuf.Timestamp
-	3,  // 1: nodejournal.metrics.v1.LiveNodeHeadroom.headroom:type_name -> nodejournal.metrics.v1.NodeHeadroom
-	0,  // 2: nodejournal.metrics.v1.ContainerSample.kind:type_name -> nodejournal.metrics.v1.ContainerKind
-	18, // 3: nodejournal.metrics.v1.PushMetricsBatchRequest.collected_at:type_name -> google.protobuf.Timestamp
-	3,  // 4: nodejournal.metrics.v1.PushMetricsBatchRequest.headroom:type_name -> nodejournal.metrics.v1.NodeHeadroom
-	5,  // 5: nodejournal.metrics.v1.PushMetricsBatchRequest.samples:type_name -> nodejournal.metrics.v1.ContainerSample
-	19, // 6: nodejournal.metrics.v1.GetServiceResourceProfileRequest.window:type_name -> google.protobuf.Duration
-	1,  // 7: nodejournal.metrics.v1.GetServiceResourceProfileResponse.mem_trend:type_name -> nodejournal.metrics.v1.MemoryTrend
-	9,  // 8: nodejournal.metrics.v1.GetServiceResourceProfileResponse.leaking_containers:type_name -> nodejournal.metrics.v1.LeakingContainer
-	4,  // 9: nodejournal.metrics.v1.GetServiceResourceProfileResponse.nodes_headroom:type_name -> nodejournal.metrics.v1.LiveNodeHeadroom
-	18, // 10: nodejournal.metrics.v1.GetServiceResourceProfileResponse.container_detail_from:type_name -> google.protobuf.Timestamp
-	18, // 11: nodejournal.metrics.v1.GetServiceResourceProfileResponse.container_detail_through:type_name -> google.protobuf.Timestamp
-	19, // 12: nodejournal.metrics.v1.GetContainerTimelineRequest.window:type_name -> google.protobuf.Duration
-	0,  // 13: nodejournal.metrics.v1.ContainerMetadata.kind:type_name -> nodejournal.metrics.v1.ContainerKind
-	18, // 14: nodejournal.metrics.v1.TimelinePoint.bucket_ts:type_name -> google.protobuf.Timestamp
-	12, // 15: nodejournal.metrics.v1.GetContainerTimelineResponse.container:type_name -> nodejournal.metrics.v1.ContainerMetadata
-	13, // 16: nodejournal.metrics.v1.GetContainerTimelineResponse.points:type_name -> nodejournal.metrics.v1.TimelinePoint
-	19, // 17: nodejournal.metrics.v1.GetNodeTopConsumersRequest.window:type_name -> google.protobuf.Duration
-	2,  // 18: nodejournal.metrics.v1.GetNodeTopConsumersRequest.sort_by:type_name -> nodejournal.metrics.v1.ConsumerSort
-	12, // 19: nodejournal.metrics.v1.TopConsumer.container:type_name -> nodejournal.metrics.v1.ContainerMetadata
-	3,  // 20: nodejournal.metrics.v1.GetNodeTopConsumersResponse.headroom:type_name -> nodejournal.metrics.v1.NodeHeadroom
-	16, // 21: nodejournal.metrics.v1.GetNodeTopConsumersResponse.containers:type_name -> nodejournal.metrics.v1.TopConsumer
-	6,  // 22: nodejournal.metrics.v1.MetricsIngestService.PushMetricsBatch:input_type -> nodejournal.metrics.v1.PushMetricsBatchRequest
-	8,  // 23: nodejournal.metrics.v1.ResourceProfileService.GetServiceResourceProfile:input_type -> nodejournal.metrics.v1.GetServiceResourceProfileRequest
-	11, // 24: nodejournal.metrics.v1.ResourceProfileService.GetContainerTimeline:input_type -> nodejournal.metrics.v1.GetContainerTimelineRequest
-	15, // 25: nodejournal.metrics.v1.ResourceProfileService.GetNodeTopConsumers:input_type -> nodejournal.metrics.v1.GetNodeTopConsumersRequest
-	7,  // 26: nodejournal.metrics.v1.MetricsIngestService.PushMetricsBatch:output_type -> nodejournal.metrics.v1.PushMetricsBatchResponse
-	10, // 27: nodejournal.metrics.v1.ResourceProfileService.GetServiceResourceProfile:output_type -> nodejournal.metrics.v1.GetServiceResourceProfileResponse
-	14, // 28: nodejournal.metrics.v1.ResourceProfileService.GetContainerTimeline:output_type -> nodejournal.metrics.v1.GetContainerTimelineResponse
-	17, // 29: nodejournal.metrics.v1.ResourceProfileService.GetNodeTopConsumers:output_type -> nodejournal.metrics.v1.GetNodeTopConsumersResponse
+	18, // 0: swarm_deploy.nodejournal.metrics.v1.LiveNodeHeadroom.collected_at:type_name -> google.protobuf.Timestamp
+	3,  // 1: swarm_deploy.nodejournal.metrics.v1.LiveNodeHeadroom.headroom:type_name -> swarm_deploy.nodejournal.metrics.v1.NodeHeadroom
+	0,  // 2: swarm_deploy.nodejournal.metrics.v1.ContainerSample.kind:type_name -> swarm_deploy.nodejournal.metrics.v1.ContainerKind
+	18, // 3: swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest.collected_at:type_name -> google.protobuf.Timestamp
+	3,  // 4: swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest.headroom:type_name -> swarm_deploy.nodejournal.metrics.v1.NodeHeadroom
+	5,  // 5: swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest.samples:type_name -> swarm_deploy.nodejournal.metrics.v1.ContainerSample
+	19, // 6: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileRequest.window:type_name -> google.protobuf.Duration
+	1,  // 7: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse.mem_trend:type_name -> swarm_deploy.nodejournal.metrics.v1.MemoryTrend
+	9,  // 8: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse.leaking_containers:type_name -> swarm_deploy.nodejournal.metrics.v1.LeakingContainer
+	4,  // 9: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse.nodes_headroom:type_name -> swarm_deploy.nodejournal.metrics.v1.LiveNodeHeadroom
+	18, // 10: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse.container_detail_from:type_name -> google.protobuf.Timestamp
+	18, // 11: swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse.container_detail_through:type_name -> google.protobuf.Timestamp
+	19, // 12: swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineRequest.window:type_name -> google.protobuf.Duration
+	0,  // 13: swarm_deploy.nodejournal.metrics.v1.ContainerMetadata.kind:type_name -> swarm_deploy.nodejournal.metrics.v1.ContainerKind
+	18, // 14: swarm_deploy.nodejournal.metrics.v1.TimelinePoint.bucket_ts:type_name -> google.protobuf.Timestamp
+	12, // 15: swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineResponse.container:type_name -> swarm_deploy.nodejournal.metrics.v1.ContainerMetadata
+	13, // 16: swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineResponse.points:type_name -> swarm_deploy.nodejournal.metrics.v1.TimelinePoint
+	19, // 17: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersRequest.window:type_name -> google.protobuf.Duration
+	2,  // 18: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersRequest.sort_by:type_name -> swarm_deploy.nodejournal.metrics.v1.ConsumerSort
+	12, // 19: swarm_deploy.nodejournal.metrics.v1.TopConsumer.container:type_name -> swarm_deploy.nodejournal.metrics.v1.ContainerMetadata
+	3,  // 20: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersResponse.headroom:type_name -> swarm_deploy.nodejournal.metrics.v1.NodeHeadroom
+	16, // 21: swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersResponse.containers:type_name -> swarm_deploy.nodejournal.metrics.v1.TopConsumer
+	6,  // 22: swarm_deploy.nodejournal.metrics.v1.MetricsIngestService.PushMetricsBatch:input_type -> swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchRequest
+	8,  // 23: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetServiceResourceProfile:input_type -> swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileRequest
+	11, // 24: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetContainerTimeline:input_type -> swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineRequest
+	15, // 25: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetNodeTopConsumers:input_type -> swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersRequest
+	7,  // 26: swarm_deploy.nodejournal.metrics.v1.MetricsIngestService.PushMetricsBatch:output_type -> swarm_deploy.nodejournal.metrics.v1.PushMetricsBatchResponse
+	10, // 27: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetServiceResourceProfile:output_type -> swarm_deploy.nodejournal.metrics.v1.GetServiceResourceProfileResponse
+	14, // 28: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetContainerTimeline:output_type -> swarm_deploy.nodejournal.metrics.v1.GetContainerTimelineResponse
+	17, // 29: swarm_deploy.nodejournal.metrics.v1.ResourceProfileService.GetNodeTopConsumers:output_type -> swarm_deploy.nodejournal.metrics.v1.GetNodeTopConsumersResponse
 	26, // [26:30] is the sub-list for method output_type
 	22, // [22:26] is the sub-list for method input_type
 	22, // [22:22] is the sub-list for extension type_name

@@ -174,17 +174,24 @@ Producers are retained even after all their events expire to preserve deduplicat
 ### Container resource metrics
 
 The resource contract is published in the same Go module under
-`nodejournal/metrics/v1`. [Protobuf definition](api/nodejournal/metrics/v1/metrics.proto)
+`nodejournal/metrics/v1`, with protobuf package
+`swarm_deploy.nodejournal.metrics.v1`.
+[Protobuf definition](api/nodejournal/metrics/v1/metrics.proto)
 
 `MetricsIngestService.PushMetricsBatch` accepts one node observation at
 `collected_at` and zero or more container samples. Node Agent supplies CPU in
 cores, throttling as a fraction in [0, 1], memory in bytes and incremental OOM
 kills. The acknowledgement means the journal accepted the batch into RAM.
 Retries with the same container ID and timestamp replace the open observation.
-Once a flush finalizes its interval, a subsequent sample for that interval
-returns `FailedPrecondition`. A process crash can lose unflushed observations.
+Each five-minute interval stays open for a 30-second grace period after its end
+to accept delayed batches, retries and small clock offsets. Periodic flushes run
+at five-minute boundaries plus this grace period. Once a flush finalizes an
+interval, a subsequent sample for it returns `FailedPrecondition`. A process
+crash can lose unflushed observations.
 Graceful shutdown checkpoints unfinished buckets together with their rollups,
-so collection can resume in the same interval with exact percentiles.
+including the previous interval while it is within grace, so collection can
+resume with exact percentiles. On restart, checkpoints whose grace period has
+expired are finalized before hourly maintenance.
 
 `ResourceProfileService` exposes three unary queries. Each requires a positive
 protobuf duration. Queries include buckets overlapping the start of the window.
@@ -193,12 +200,13 @@ Memory aggregates use MiB and CPU aggregates use cores.
 | RPC | Result |
 | --- | --- |
 | `GetServiceResourceProfile` | Swarm per-replica usage, peak concurrent tasks per five-minute interval, replica skew, memory trend, leaking containers and live node headroom |
-| `GetContainerTimeline` | Time-ordered five-minute points and container metadata, selected by task ID or container ID |
+| `GetContainerTimeline` | Time-ordered five-minute points and container metadata, selected by task ID or container ID. For a task with multiple containers, returns the most recently observed container. Returns `NotFound` if there are no matching observations |
 | `GetNodeTopConsumers` | Swarm, Compose and standalone containers ordered by maximum memory, maximum CPU or total OOM kills. Default limit 10, maximum 1000, ties ordered by container ID |
 
-For windows through 48 hours, the profile uses five-minute buckets. Longer
-windows use completed hourly workload aggregates. Distinct containers and
-regressions use available five-minute evidence in both cases.
+For windows through `min(48h, resource_metrics.warm_retention)`, the profile uses
+five-minute buckets. Longer windows use completed hourly workload aggregates,
+so a 48-hour request with 24-hour warm retention still includes the older hours.
+Distinct containers and regressions use available five-minute evidence in both cases.
 `container_detail_from` and `container_detail_through` bound the first and last
 observed intervals. Both are absent when no container detail is available.
 The `all` process includes its current RAM buckets in timelines, top consumers
@@ -224,7 +232,12 @@ After migrations it opens a query-only pool with a limit of
 `max(4, runtime.NumCPU())`. Completed five-minute buckets flush in one
 transaction. Hourly maintenance compresses pending completed hours, skips
 standalone containers seen in only one bucket with zero OOM kills, expires
-old rows in batches and runs `incremental_vacuum(100)`.
+old rows in batches and runs `incremental_vacuum(100)`. At the hour boundary,
+maintenance runs after the last five-minute bucket's grace period and flush.
+`resource_metrics.warm_retention` defaults to 72 hours and must be at least one
+hour. Warm cleanup never removes rows from the current unfinished hour before
+they can be compressed, and protects the preceding hour during its grace period.
+Hourly retention defaults to 30 days.
 
 Headroom expires two minutes after collection. Flush also persists the latest
 live observation per node. A separate reader can therefore see a node for up
@@ -279,7 +292,7 @@ database:
 resource_metrics:
   enabled: true
   path: ""  # metrics.db beside database.dsn
-  warm_retention: 72h
+  warm_retention: 72h # Minimum 1h
   cold_retention: 720h
 ingest:
   max_batch_events: 500

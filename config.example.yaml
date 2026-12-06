@@ -23,5 +23,5 @@ resource_metrics:
   enabled: true
   # Defaults to metrics.db in the same directory as database.dsn.
   path: ""
-  warm_retention: 72h
+  warm_retention: 72h # Minimum 1h
   cold_retention: 720h

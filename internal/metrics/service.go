@@ -38,9 +38,10 @@ func NewService(ctx context.Context, repo Repository, warmRetention time.Duratio
 		// Finish restored buckets that closed while the writer was offline before
 		// hourly maintenance can expire any of their source rows.
 		now := time.Now()
+		finalizeBefore := now.Add(-FlushGrace).Truncate(BucketWidth).Unix()
 		expired := false
 		for _, b := range buckets {
-			expired = expired || b.TS < now.Truncate(BucketWidth).Unix()
+			expired = expired || b.TS < finalizeBefore
 			s.buckets[key{b.ID, b.TS}] = b
 		}
 		s.sealedBefore = cutoff
@@ -78,7 +79,7 @@ func (s *Service) Push(h Headroom, samples []Sample) error {
 // Flush atomically publishes completed buckets. A final flush also checkpoints
 // open buckets, whose raw observations are needed to resume their exact p95.
 func (s *Service) Flush(ctx context.Context, now time.Time, final bool) error {
-	cutoff := now.Truncate(BucketWidth).Unix()
+	cutoff := now.Add(-FlushGrace).Truncate(BucketWidth).Unix()
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	batch := FlushBatch{Cutoff: cutoff, WarmFrom: now.Add(-s.warmRetention).Unix()}

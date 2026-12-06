@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-package nodejournal.metrics.v1;
+package swarm_deploy.nodejournal.metrics.v1;
 
 option go_package = "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1;metricsv1";
 

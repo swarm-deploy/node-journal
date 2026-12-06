@@ -8,6 +8,8 @@ import (
 
 const (
 	BucketWidth = 5 * time.Minute
+	// FlushGrace keeps a completed interval open for delayed observations.
+	FlushGrace  = 30 * time.Second
 	HeadroomTTL = 2 * time.Minute
 	WarmWindow  = 48 * time.Hour
 	Swarm       = "swarm_task"
