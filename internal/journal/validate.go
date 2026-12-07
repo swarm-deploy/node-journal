@@ -2,12 +2,15 @@ package journal
 
 import (
 	"math"
+	"regexp"
 	"strings"
 	"time"
 	"unicode/utf8"
 
 	"github.com/google/uuid"
 )
+
+var dockerSourceID = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ValidateProducer checks bounded, normalized metadata.
 func ValidateProducer(p ProducerMetadata) error {
@@ -57,7 +60,18 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 		if e.Source != "docker_events" {
 			return &Invalid{"unsupported source"}
 		}
+		if e.SourceEventID != "" && (len(e.SourceEventID) != 64 || !dockerSourceID.MatchString(e.SourceEventID)) {
+			return &Invalid{"docker source_event_id must be 64 lowercase hex digits"}
+		}
+		size += len(e.SourceEventID)
+		if len(e.Attributes) > 128 {
+			return &Invalid{"at most 128 attributes are allowed"}
+		}
 		switch e.ObjectType {
+		case "service":
+			if err := validateService(e); err != nil {
+				return err
+			}
 		case "container", "network", "volume", "image", "daemon", "collector":
 		default:
 			return &Invalid{"unsupported object_type"}
@@ -83,9 +97,6 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 				return &Invalid{"event fields must be UTF-8 and at most 4096 bytes"}
 			}
 			size += len(s)
-		}
-		if len(e.Attributes) > 128 {
-			return &Invalid{"at most 128 attributes are allowed"}
 		}
 		for k, v := range e.Attributes {
 			if k == "" || !validString(k) || !validString(v) {

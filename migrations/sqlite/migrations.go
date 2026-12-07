@@ -7,7 +7,7 @@ import (
 )
 
 // Version is the supported events schema version.
-const Version int64 = 1
+const Version int64 = 2
 
 // MetricsVersion is the supported resource metrics schema version.
 const MetricsVersion int64 = 1

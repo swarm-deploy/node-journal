@@ -2,6 +2,7 @@ package sqlite
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,9 +11,11 @@ import (
 
 	"github.com/doug-martin/goqu/v9"
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"github.com/swarm-deploy/node-journal/internal/journal"
+	sqlitemigrations "github.com/swarm-deploy/node-journal/migrations/sqlite"
 	sqlitedriver "modernc.org/sqlite"
 	sqlitelib "modernc.org/sqlite/lib"
 )
@@ -62,7 +65,7 @@ func TestMigrationsConstraintsAndAtomicity(t *testing.T) {
 	ctx := t.Context()
 	version, err := schemaVersion(ctx, s.read)
 	require.NoError(t, err)
-	assert.EqualValues(t, 1, version)
+	assert.EqualValues(t, 2, version)
 	p := producer()
 	now := time.Now().UTC()
 	es := events(p, now, 2)
@@ -379,4 +382,93 @@ func TestDatabaseMaxSizeRollbackAndRetention(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 2, result.Deduplicated)
 	assert.Zero(t, result.Ingested)
+}
+
+func TestUpgradeExistingEventDatabase(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "v1.sqlite")
+	db, err := sql.Open("sqlite", path)
+	require.NoError(t, err)
+	provider, err := goose.NewProvider(goose.DialectSQLite3, db, sqlitemigrations.Events)
+	require.NoError(t, err)
+	_, err = provider.UpTo(ctx, 1)
+	require.NoError(t, err)
+
+	p := producer()
+	now := time.Now().UTC()
+	old := events(p, now, 1)[0]
+	old.Classifier = "docker-events/v1"
+	meta := metadataRecord(p, now)
+	meta["created_at"], meta["last_sequence"] = now.UnixNano(), 1
+	meta["last_occurred_at"] = now.UnixNano()
+	row, err := eventRecord(old)
+	require.NoError(t, err)
+	delete(row, "source_event_id")
+	for _, ds := range []*goqu.InsertDataset{dialect.Insert("producers").Rows(meta), dialect.Insert("events").Rows(row)} {
+		q, args, buildErr := ds.Prepared(true).ToSQL()
+		require.NoError(t, buildErr)
+		_, err = db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	require.NoError(t, db.Close())
+
+	s, err := Open(ctx, path, testMaxSize, true)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, s.Close()) })
+	got, err := s.GetEvent(ctx, old.ID)
+	require.NoError(t, err)
+	assert.Equal(t, old, got)
+	next := events(p, now, 1)[0]
+	next.Sequence = 2
+	result, err := s.Append(ctx, p, []journal.Event{old, next}, now)
+	require.NoError(t, err)
+	assert.Equal(t, journal.AppendResult{Acknowledged: 2, Ingested: 1, Deduplicated: 1}, result)
+}
+
+func TestSourceIdentityLifetimeAndSequenceRollback(t *testing.T) {
+	s := openTest(t)
+	ctx := t.Context()
+	now := time.Now().UTC()
+	a, b := producer(), producer()
+	first := events(a, now, 1)
+	first[0].SourceEventID = strings.Repeat("a", 64)
+	_, err := s.Append(ctx, a, first, now)
+	require.NoError(t, err)
+
+	batch := events(b, now, 3)
+	batch[0].SourceEventID = first[0].SourceEventID
+	batch[1].SourceEventID = strings.Repeat("b", 64)
+	batch[2].SourceEventID = first[0].SourceEventID
+	batch[2].Source = "future-source"
+
+	batch[2].Sequence = 4
+	_, err = s.Append(ctx, b, batch, now)
+	var gap *journal.SequenceGap
+	require.ErrorAs(t, err, &gap)
+	assert.EqualValues(t, 0, gap.Acknowledged)
+	assert.EqualValues(t, 1, gap.Expected)
+	_, err = s.GetProducer(ctx, b.ID)
+	assert.ErrorIs(t, err, journal.ErrNotFound)
+	_, err = s.GetEvent(ctx, batch[1].ID)
+	assert.ErrorIs(t, err, journal.ErrNotFound)
+
+	batch[2].Sequence = 3
+	result, err := s.Append(ctx, b, batch, now)
+	require.NoError(t, err)
+	assert.Equal(t, journal.AppendResult{Acknowledged: 3, Ingested: 2, Deduplicated: 1}, result)
+	got, err := s.GetEvent(ctx, first[0].ID)
+	require.NoError(t, err)
+	assert.Equal(t, first[0], got)
+	deleted, err := s.DeleteBefore(ctx, now.Add(time.Second), 100)
+	require.NoError(t, err)
+	assert.EqualValues(t, 3, deleted)
+	result, err = s.Append(ctx, b, batch, now)
+	require.NoError(t, err)
+	assert.Equal(t, journal.AppendResult{Acknowledged: 3, Deduplicated: 3}, result)
+	c := producer()
+	late := events(c, now, 1)
+	late[0].SourceEventID = first[0].SourceEventID
+	result, err = s.Append(ctx, c, late, now)
+	require.NoError(t, err)
+	assert.Equal(t, journal.AppendResult{Acknowledged: 1, Ingested: 1}, result)
 }

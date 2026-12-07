@@ -18,6 +18,7 @@ var eventColumns = []any{
 	"occurred_at",
 	"received_at",
 	"source",
+	"source_event_id",
 	"scope",
 	"object_type",
 	"action",
@@ -45,7 +46,7 @@ type scanner interface {
 func scanEvent(row scanner) (journal.Event, error) {
 	var e journal.Event
 	var at, received int64
-	var stack, service, task, taskName, container, image sql.NullString
+	var sourceEventID, stack, service, task, taskName, container, image sql.NullString
 	var attrs string
 	dest := []any{
 		&e.ID,
@@ -55,6 +56,7 @@ func scanEvent(row scanner) (journal.Event, error) {
 		&at,
 		&received,
 		&e.Source,
+		&sourceEventID,
 		&e.Scope,
 		&e.ObjectType,
 		&e.Action,
@@ -77,6 +79,7 @@ func scanEvent(row scanner) (journal.Event, error) {
 	}
 	e.OccurredAt = time.Unix(0, at).UTC()
 	e.ReceivedAt = time.Unix(0, received).UTC()
+	e.SourceEventID = sourceEventID.String
 	e.StackName = stack.String
 	e.ServiceName = service.String
 	e.TaskID = task.String

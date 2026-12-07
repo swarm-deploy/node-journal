@@ -13,7 +13,7 @@ const (
 	Warning    = 20
 	Error      = 30
 	Critical   = 40
-	Classifier = "docker-events/v1"
+	Classifier = "docker-events/v2"
 )
 
 var (
@@ -82,6 +82,8 @@ type IncomingEvent struct {
 	OccurredAt time.Time
 	// Source identifies the collector protocol.
 	Source string
+	// SourceEventID identifies the original event within Source when supplied.
+	SourceEventID string
 	// Scope is the reported event scope.
 	Scope string
 	// ObjectType identifies the affected object category.
@@ -136,7 +138,7 @@ type AppendResult struct {
 	Acknowledged uint64
 	// Ingested counts new events.
 	Ingested int
-	// Deduplicated counts previously acknowledged events.
+	// Deduplicated counts producer retries and duplicate source events.
 	Deduplicated int
 }
 

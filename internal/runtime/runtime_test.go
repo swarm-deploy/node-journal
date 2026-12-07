@@ -148,7 +148,7 @@ func TestGRPCDeliveryReadAndErrors(t *testing.T) {
 		event := page.Events[0]
 		assert.False(t, ids[event.Id])
 		ids[event.Id] = true
-		assert.Equal(t, "docker-events/v1", event.Classifier)
+		assert.Equal(t, "docker-events/v2", event.Classifier)
 		full, err := read.GetEvent(ctx, &pb.GetEventRequest{Id: event.Id})
 		require.NoError(t, err)
 		assert.Equal(t, event.Id, full.Event.Id)
