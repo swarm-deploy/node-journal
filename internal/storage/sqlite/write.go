@@ -58,6 +58,7 @@ func eventRecord(e journal.Event) (goqu.Record, error) {
 		"occurred_at":     e.OccurredAt.UnixNano(),
 		"received_at":     e.ReceivedAt.UnixNano(),
 		"source":          e.Source,
+		"source_event_id": nullable(e.SourceEventID),
 		"scope":           e.Scope,
 		"object_type":     e.ObjectType,
 		"action":          e.Action,
@@ -76,6 +77,37 @@ func eventRecord(e journal.Event) (goqu.Record, error) {
 		"attributes":      string(b),
 	}, nil
 }
+
+// The append transaction holds the SQLite write lock across lookup and insert.
+// Only a matching source identity may suppress an otherwise new sequence.
+func insertEvent(ctx context.Context, tx *sql.Tx, e journal.Event) (bool, error) {
+	if e.SourceEventID != "" {
+		q, args, err := dialect.From("events").Select("id").
+			Where(goqu.Ex{"source": e.Source, "source_event_id": e.SourceEventID}).Prepared(true).ToSQL()
+		if err != nil {
+			return false, err
+		}
+		var id string
+		err = tx.QueryRowContext(ctx, q, args...).Scan(&id)
+		if err == nil {
+			return false, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return false, err
+		}
+	}
+	row, err := eventRecord(e)
+	if err != nil {
+		return false, err
+	}
+	q, args, err := dialect.Insert("events").Rows(row).Prepared(true).ToSQL()
+	if err != nil {
+		return false, err
+	}
+	_, err = tx.ExecContext(ctx, q, args...)
+	return err == nil, err
+}
+
 func (s *Store) Append(ctx context.Context, p journal.ProducerMetadata, events []journal.Event, now time.Time) (journal.AppendResult, error) {
 	result := journal.AppendResult{}
 	tx, err := s.write.BeginTx(ctx, nil)
@@ -93,6 +125,7 @@ func (s *Store) Append(ctx context.Context, p journal.ProducerMetadata, events [
 	if err = tx.QueryRowContext(ctx, q, a...).Scan(&result.Acknowledged); err != nil {
 		return result, err
 	}
+	committed := result.Acknowledged
 	var last *journal.Event
 	for i := range events {
 		e := &events[i]
@@ -101,20 +134,17 @@ func (s *Store) Append(ctx context.Context, p journal.ProducerMetadata, events [
 			continue
 		}
 		if e.Sequence != result.Acknowledged+1 {
-			return journal.AppendResult{}, &journal.SequenceGap{Expected: result.Acknowledged - uint64(result.Ingested) + 1, Acknowledged: result.Acknowledged - uint64(result.Ingested)}
+			return journal.AppendResult{}, &journal.SequenceGap{Expected: committed + 1, Acknowledged: committed}
 		}
-		row, eerr := eventRecord(*e)
-		if eerr != nil {
-			return journal.AppendResult{}, eerr
-		}
-		q, a, err = dialect.Insert("events").Rows(row).Prepared(true).ToSQL()
+		inserted, err := insertEvent(ctx, tx, *e)
 		if err != nil {
 			return journal.AppendResult{}, err
 		}
-		if _, err = tx.ExecContext(ctx, q, a...); err != nil {
-			return journal.AppendResult{}, err
+		if inserted {
+			result.Ingested++
+		} else {
+			result.Deduplicated++
 		}
-		result.Ingested++
 		result.Acknowledged = e.Sequence
 		last = e
 	}

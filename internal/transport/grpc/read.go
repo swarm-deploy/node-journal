@@ -81,28 +81,33 @@ func pageLimit(n uint32) (int, error) {
 	return int(n), nil
 }
 func eventProto(e journal.Event) *pb.Event {
+	var sourceID *string
+	if e.SourceEventID != "" {
+		sourceID = &e.SourceEventID
+	}
 	return &pb.Event{
 		Id:         e.ID,
 		ProducerId: e.ProducerID,
 		NodeId:     e.NodeID,
 		ReceivedAt: timestamppb.New(e.ReceivedAt),
 		Event: &pb.IncomingEvent{
-			Sequence:    e.Sequence,
-			OccurredAt:  timestamppb.New(e.OccurredAt),
-			Source:      e.Source,
-			Scope:       e.Scope,
-			ObjectType:  e.ObjectType,
-			Action:      e.Action,
-			ActorId:     e.ActorID,
-			ActorName:   e.ActorName,
-			StackName:   e.StackName,
-			ServiceName: e.ServiceName,
-			TaskId:      e.TaskID,
-			TaskName:    e.TaskName,
-			ContainerId: e.ContainerID,
-			Image:       e.Image,
-			ExitCode:    e.ExitCode,
-			Attributes:  e.Attributes,
+			Sequence:      e.Sequence,
+			OccurredAt:    timestamppb.New(e.OccurredAt),
+			Source:        e.Source,
+			SourceEventId: sourceID,
+			Scope:         e.Scope,
+			ObjectType:    e.ObjectType,
+			Action:        e.Action,
+			ActorId:       e.ActorID,
+			ActorName:     e.ActorName,
+			StackName:     e.StackName,
+			ServiceName:   e.ServiceName,
+			TaskId:        e.TaskID,
+			TaskName:      e.TaskName,
+			ContainerId:   e.ContainerID,
+			Image:         e.Image,
+			ExitCode:      e.ExitCode,
+			Attributes:    e.Attributes,
 		},
 		Severity:       pb.Severity(e.Severity),
 		SeverityReason: e.SeverityReason,

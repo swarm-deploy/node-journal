@@ -43,7 +43,11 @@ message IncomingEvent {
   string container_id = 13;
   string image = 14;
   optional int32 exit_code = 15;
+  // For service/update: image_old/new, replicas_old/new and update_state_old/new.
   map<string, string> attributes = 16;
+  // Stable within source. docker_events uses 64 lowercase SHA-256 hex digits.
+  // Omitted or empty IDs use producer sequence deduplication only.
+  optional string source_event_id = 17;
 }
 message AppendEventsRequest {
   ProducerMetadata producer = 1;
@@ -52,6 +56,7 @@ message AppendEventsRequest {
 message AppendEventsResponse {
   uint64 acknowledged_sequence = 1;
   uint32 ingested = 2;
+  // Counts acknowledged retries and retained source identities already journaled.
   uint32 deduplicated = 3;
 }
 

@@ -39,6 +39,18 @@ func Classify(e IncomingEvent) (int, string) {
 				return Warning, "container_force_killed"
 			}
 		}
+	case "service":
+		switch e.Action {
+		case "create":
+			return Info, "service_created"
+		case "remove":
+			return Info, "service_removed"
+		case "update":
+			if state, ok := serviceUpdateStates[e.Attributes["update_state_new"]]; ok {
+				return state.severity, state.reason
+			}
+			return Info, "service_updated"
+		}
 	case "network":
 		switch e.Action {
 		case "create", "destroy", "connect", "disconnect":

@@ -262,17 +262,21 @@ type IncomingEvent struct {
 	Scope      string `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
 	ObjectType string `protobuf:"bytes,5,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
 	// Normalized action, e.g. health_status with attributes["health_status"].
-	Action        string            `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
-	ActorId       string            `protobuf:"bytes,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	ActorName     string            `protobuf:"bytes,8,opt,name=actor_name,json=actorName,proto3" json:"actor_name,omitempty"`
-	StackName     string            `protobuf:"bytes,9,opt,name=stack_name,json=stackName,proto3" json:"stack_name,omitempty"`
-	ServiceName   string            `protobuf:"bytes,10,opt,name=service_name,json=serviceName,proto3" json:"service_name,omitempty"`
-	TaskId        string            `protobuf:"bytes,11,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
-	TaskName      string            `protobuf:"bytes,12,opt,name=task_name,json=taskName,proto3" json:"task_name,omitempty"`
-	ContainerId   string            `protobuf:"bytes,13,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
-	Image         string            `protobuf:"bytes,14,opt,name=image,proto3" json:"image,omitempty"`
-	ExitCode      *int32            `protobuf:"varint,15,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
-	Attributes    map[string]string `protobuf:"bytes,16,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	Action      string `protobuf:"bytes,6,opt,name=action,proto3" json:"action,omitempty"`
+	ActorId     string `protobuf:"bytes,7,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	ActorName   string `protobuf:"bytes,8,opt,name=actor_name,json=actorName,proto3" json:"actor_name,omitempty"`
+	StackName   string `protobuf:"bytes,9,opt,name=stack_name,json=stackName,proto3" json:"stack_name,omitempty"`
+	ServiceName string `protobuf:"bytes,10,opt,name=service_name,json=serviceName,proto3" json:"service_name,omitempty"`
+	TaskId      string `protobuf:"bytes,11,opt,name=task_id,json=taskId,proto3" json:"task_id,omitempty"`
+	TaskName    string `protobuf:"bytes,12,opt,name=task_name,json=taskName,proto3" json:"task_name,omitempty"`
+	ContainerId string `protobuf:"bytes,13,opt,name=container_id,json=containerId,proto3" json:"container_id,omitempty"`
+	Image       string `protobuf:"bytes,14,opt,name=image,proto3" json:"image,omitempty"`
+	ExitCode    *int32 `protobuf:"varint,15,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
+	// For service/update: image_old/new, replicas_old/new and update_state_old/new.
+	Attributes map[string]string `protobuf:"bytes,16,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
+	// Stable within source. docker_events uses 64 lowercase SHA-256 hex digits.
+	// Omitted or empty IDs use producer sequence deduplication only.
+	SourceEventId *string `protobuf:"bytes,17,opt,name=source_event_id,json=sourceEventId,proto3,oneof" json:"source_event_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -419,6 +423,13 @@ func (x *IncomingEvent) GetAttributes() map[string]string {
 	return nil
 }
 
+func (x *IncomingEvent) GetSourceEventId() string {
+	if x != nil && x.SourceEventId != nil {
+		return *x.SourceEventId
+	}
+	return ""
+}
+
 type AppendEventsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Producer      *ProducerMetadata      `protobuf:"bytes,1,opt,name=producer,proto3" json:"producer,omitempty"`
@@ -475,9 +486,10 @@ type AppendEventsResponse struct {
 	state                protoimpl.MessageState `protogen:"open.v1"`
 	AcknowledgedSequence uint64                 `protobuf:"varint,1,opt,name=acknowledged_sequence,json=acknowledgedSequence,proto3" json:"acknowledged_sequence,omitempty"`
 	Ingested             uint32                 `protobuf:"varint,2,opt,name=ingested,proto3" json:"ingested,omitempty"`
-	Deduplicated         uint32                 `protobuf:"varint,3,opt,name=deduplicated,proto3" json:"deduplicated,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// Counts acknowledged retries and retained source identities already journaled.
+	Deduplicated  uint32 `protobuf:"varint,3,opt,name=deduplicated,proto3" json:"deduplicated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AppendEventsResponse) Reset() {
@@ -1372,7 +1384,7 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\anode_id\x18\x02 \x01(\tR\x06nodeId\x12\x1b\n" +
 	"\tnode_name\x18\x03 \x01(\tR\bnodeName\x12\x1b\n" +
 	"\tengine_id\x18\x04 \x01(\tR\bengineId\x12#\n" +
-	"\ragent_version\x18\x05 \x01(\tR\fagentVersion\"\x85\x05\n" +
+	"\ragent_version\x18\x05 \x01(\tR\fagentVersion\"\xc6\x05\n" +
 	"\rIncomingEvent\x12\x1a\n" +
 	"\bsequence\x18\x01 \x01(\x04R\bsequence\x12;\n" +
 	"\voccurred_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
@@ -1396,12 +1408,14 @@ const file_nodejournal_v1_journal_proto_rawDesc = "" +
 	"\texit_code\x18\x0f \x01(\x05H\x00R\bexitCode\x88\x01\x01\x12Z\n" +
 	"\n" +
 	"attributes\x18\x10 \x03(\v2:.swarm_deploy.nodejournal.v1.IncomingEvent.AttributesEntryR\n" +
-	"attributes\x1a=\n" +
+	"attributes\x12+\n" +
+	"\x0fsource_event_id\x18\x11 \x01(\tH\x01R\rsourceEventId\x88\x01\x01\x1a=\n" +
 	"\x0fAttributesEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12\x14\n" +
 	"\x05value\x18\x02 \x01(\tR\x05value:\x028\x01B\f\n" +
 	"\n" +
-	"_exit_code\"\xa4\x01\n" +
+	"_exit_codeB\x12\n" +
+	"\x10_source_event_id\"\xa4\x01\n" +
 	"\x13AppendEventsRequest\x12I\n" +
 	"\bproducer\x18\x01 \x01(\v2-.swarm_deploy.nodejournal.v1.ProducerMetadataR\bproducer\x12B\n" +
 	"\x06events\x18\x02 \x03(\v2*.swarm_deploy.nodejournal.v1.IncomingEventR\x06events\"\x8b\x01\n" +

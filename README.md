@@ -113,6 +113,19 @@ or overwritten. This remains true after those events expire. Agents should keep
 at most one batch in flight per producer and use a new producer UUID when starting
 a new spool history.
 
+A producer may send `source_event_id` with any Docker event. Its value is the
+64-character lowercase hex SHA-256 fingerprint of the original event. When two
+managers deliver the same `(source, source_event_id)`, the journal keeps the
+first committed record, including its producer and node. Each producer advances
+its own sequence even when its event already exists. The response counts newly
+stored rows in `ingested` and both sequence retries and source duplicates in
+`deduplicated`. The two counts cover the entire acknowledged batch.
+
+An omitted or empty ID uses only producer-local retry handling. Retention
+removes the source identity with its event. A producer submitting a new
+sequence can therefore record the event again after expiry. Each producer's
+acknowledged sequence survives cleanup.
+
 Overlapping deliveries and concurrent producers are serialized. Gaps and
 out-of-order batches return `FailedPrecondition` with `expected_sequence` and
 `acknowledged_sequence` in the message and a typed `swarm_deploy.nodejournal.v1.SequenceFailure`
@@ -129,13 +142,27 @@ contains the committed sequence and server time. Producer liveness never moves
 backward due to a server clock adjustment.
 
 MVP accepts `source="docker_events"`; source remains a string for extensibility.
-Allowed object types: container, network, volume, image, daemon, collector.
+Allowed object types: container, network, volume, image, daemon, service, collector.
 `sequence`, `occurred_at`, `source`, `scope`, `object_type`, and `action` are
 required. Object identifiers and enrichment fields may be absent, since daemon
 and collector events do not necessarily identify a container. Exit code is
 nullable. Attributes are string key/value pairs.
 Timestamps are preserved at nanosecond precision in the range [1678-01-01,
 2262-01-01). Attributes are never logged.
+
+Swarm service events have `scope=swarm`, `object_type=service`, Docker service
+ID in `actor_id`, and the service name in `service_name`. The supported actions
+are `create`, `update` and `remove`. Create and remove have no attributes.
+An update may carry any subset of the following changes.
+
+| Docker attributes | Journal attributes | Values |
+| --- | --- | --- |
+| `image.old`, `image.new` | `image_old`, `image_new` | Bounded UTF-8 image references |
+| `replicas.old`, `replicas.new` | `replicas_old`, `replicas_new` | Nonnegative decimal integers (uint64) |
+| `updatestate.old`, `updatestate.new` | `update_state_old`, `update_state_new` | `updating`, `paused`, `completed`, `rollback_started`, `rollback_paused`, `rollback_completed` |
+
+Clients can filter these records by object type, action and service name in
+`SearchEvents` and retrieve the authoritative record with `GetEvent`.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;
@@ -246,7 +273,7 @@ a continuously reporting node can temporarily disappear from that reader.
 
 ## Severity
 
-The classifier version `docker-events/v1` is stored with every event alongside
+The classifier version `docker-events/v2` is stored with every event alongside
 numeric severity and a stable reason. This is technical significance; expected vs.
 unexpected during deployment is the responsibility of swarm-deploy.
 
@@ -262,6 +289,15 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | container oom | Always | 30 error | container_oom |
 | container kill | `attributes.signal=SIGTERM` / TERM / 15 | 10 info | container_terminated |
 | container kill | `attributes.signal=SIGKILL` / KILL / 9 | 20 warning | container_force_killed |
+| service create | Always | 10 info | service_created |
+| service remove | Always | 10 info | service_removed |
+| service update | No new state | 10 info | service_updated |
+| service update | `update_state_new=updating` | 10 info | service_update_started |
+| service update | `update_state_new=completed` | 10 info | service_update_completed |
+| service update | `update_state_new=paused` | 30 error | service_update_paused |
+| service update | `update_state_new=rollback_started` | 20 warning | service_rollback_started |
+| service update | `update_state_new=rollback_completed` | 20 warning | service_rollback_completed |
+| service update | `update_state_new=rollback_paused` | 30 error | service_rollback_paused |
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
 | image pull | Always | 10 info | image_pulled |

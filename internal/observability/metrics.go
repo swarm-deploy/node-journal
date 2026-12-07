@@ -11,7 +11,7 @@ type Metrics struct {
 	Registry *prometheus.Registry
 	// Ingested counts committed new events.
 	Ingested prometheus.Counter
-	// Deduplicated counts acknowledged retries.
+	// Deduplicated counts producer retries and duplicate source events.
 	Deduplicated prometheus.Counter
 	// Rejected counts events in failed append requests reaching the interceptor.
 	Rejected prometheus.Counter
