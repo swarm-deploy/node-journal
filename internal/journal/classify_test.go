@@ -21,6 +21,7 @@ func TestClassify(t *testing.T) {
 		{"start", "container", "start", "", "", nil, Info, "container_lifecycle"},
 		{"stop", "container", "stop", "", "", nil, Info, "container_lifecycle"},
 		{"destroy", "container", "destroy", "", "", nil, Info, "container_lifecycle"},
+		{"health running", "container", "health_status", "health_status", "running", nil, Info, "container_health_running"},
 		{"healthy", "container", "health_status", "health_status", "healthy", nil, Info, "container_healthy"},
 		{"unhealthy", "container", "health_status", "health_status", "unhealthy", nil, Warning, "container_unhealthy"},
 		{"restart", "container", "restart", "", "", nil, Warning, "container_restarted"},
@@ -32,6 +33,8 @@ func TestClassify(t *testing.T) {
 		{"sigkill", "container", "kill", "signal", "SIGKILL", nil, Warning, "container_force_killed"},
 		{"numeric term", "container", "kill", "signal", "15", nil, Info, "container_terminated"},
 		{"numeric kill", "container", "kill", "signal", "9", nil, Warning, "container_force_killed"},
+		{"other signal", "container", "kill", "signal", "SIGHUP", nil, Info, "container_signal_sent"},
+		{"missing signal", "container", "kill", "", "", nil, Info, "unclassified_event"},
 		{"network create", "network", "create", "", "", nil, Info, "network_event"},
 		{"network destroy", "network", "destroy", "", "", nil, Info, "network_event"},
 		{"network connect", "network", "connect", "", "", nil, Info, "network_event"},
@@ -53,7 +56,12 @@ func TestClassify(t *testing.T) {
 		{"service_rollback_paused", "service", "update", "update_state_new", "rollback_paused", nil, Error, "service_rollback_paused"},
 		{"gap", "collector", "gap_detected", "", "", nil, Error, "event_history_gap"},
 		{"overflow", "collector", "spool_overflow", "", "", nil, Critical, "event_spool_overflow"},
-		{"unknown image action", "image", "tag", "", "", nil, Info, "unclassified_event"},
+		{"image delete", "image", "delete", "", "", nil, Info, "image_deleted"},
+		{"image remove", "image", "remove", "", "", nil, Info, "image_deleted"},
+		{"image tag", "image", "tag", "", "", nil, Info, "image_tagged"},
+		{"image untag", "image", "untag", "", "", nil, Info, "image_untagged"},
+		{"image prune", "image", "prune", "", "", nil, Info, "image_pruned"},
+		{"unknown image action", "image", "unknown", "", "", nil, Info, "unclassified_event"},
 		{"unknown health", "container", "health_status", "health_status", "starting", nil, Info, "unclassified_event"},
 	}
 	for _, tc := range cases {
@@ -63,7 +71,7 @@ func TestClassify(t *testing.T) {
 			assert.Equal(t, tc.reason, reason)
 		})
 	}
-	assert.Equal(t, "docker-events/v2", Classifier)
+	assert.Equal(t, "docker-events/v3", Classifier)
 }
 func TestValidation(t *testing.T) {
 	p := ProducerMetadata{ID: "7bc456eb-5742-4998-80cf-26dacb47a3a2", NodeID: "node"}

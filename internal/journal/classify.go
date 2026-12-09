@@ -14,6 +14,8 @@ func Classify(e IncomingEvent) (int, string) {
 			return Info, "container_lifecycle"
 		case "health_status":
 			switch e.Attributes["health_status"] {
+			case "running":
+				return Info, "container_health_running"
 			case "healthy":
 				return Info, "container_healthy"
 			case "unhealthy":
@@ -37,6 +39,10 @@ func Classify(e IncomingEvent) (int, string) {
 				return Info, "container_terminated"
 			case "9", "KILL", "SIGKILL":
 				return Warning, "container_force_killed"
+			case "":
+				return Info, "unclassified_event"
+			default:
+				return Info, "container_signal_sent"
 			}
 		}
 	case "service":
@@ -62,8 +68,17 @@ func Classify(e IncomingEvent) (int, string) {
 			return Info, "volume_event"
 		}
 	case "image":
-		if e.Action == "pull" {
+		switch e.Action {
+		case "pull":
 			return Info, "image_pulled"
+		case "delete", "remove":
+			return Info, "image_deleted"
+		case "untag":
+			return Info, "image_untagged"
+		case "tag":
+			return Info, "image_tagged"
+		case "prune":
+			return Info, "image_pruned"
 		}
 	case "daemon":
 		if e.Action == "reload" {
