@@ -13,7 +13,7 @@ const (
 	Warning    = 20
 	Error      = 30
 	Critical   = 40
-	Classifier = "docker-events/v3"
+	Classifier = "docker-events/v4"
 )
 
 var (

@@ -57,6 +57,10 @@ func Classify(e IncomingEvent) (int, string) {
 			}
 			return Info, "service_updated"
 		}
+	case "node":
+		if e.Action == "disconnected" {
+			return Error, "node_disconnected"
+		}
 	case "network":
 		switch e.Action {
 		case "create", "destroy", "connect", "disconnect":

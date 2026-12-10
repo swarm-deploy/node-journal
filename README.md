@@ -142,7 +142,7 @@ contains the committed sequence and server time. Producer liveness never moves
 backward due to a server clock adjustment.
 
 MVP accepts `source="docker_events"`; source remains a string for extensibility.
-Allowed object types: container, network, volume, image, daemon, service, collector.
+Allowed object types: container, network, volume, image, daemon, service, node, collector.
 `sequence`, `occurred_at`, `source`, `scope`, `object_type`, and `action` are
 required. Object identifiers and enrichment fields may be absent, since daemon
 and collector events do not necessarily identify a container. Exit code is
@@ -163,6 +163,12 @@ An update may carry any subset of the following changes.
 
 Clients can filter these records by object type, action and service name in
 `SearchEvents` and retrieve the authoritative record with `GetEvent`.
+
+Swarm node disconnections have `scope=swarm`, `object_type=node`,
+`action=disconnected`, Docker node ID in `actor_id`, optional hostname in
+`actor_name`, and exactly one `status` attribute. Accepted status values are
+`unknown`, `down`, `disconnected`, and `missing`. A source event ID is required
+so observations from multiple managers are deduplicated.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;
@@ -301,6 +307,7 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | service update | `update_state_new=rollback_started` | 20 warning | service_rollback_started |
 | service update | `update_state_new=rollback_completed` | 20 warning | service_rollback_completed |
 | service update | `update_state_new=rollback_paused` | 30 error | service_rollback_paused |
+| node disconnected | Always | 30 error | node_disconnected |
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
 | image pull | Always | 10 info | image_pulled |
