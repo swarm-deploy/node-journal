@@ -164,11 +164,26 @@ An update may carry any subset of the following changes.
 Clients can filter these records by object type, action and service name in
 `SearchEvents` and retrieve the authoritative record with `GetEvent`.
 
-Swarm node disconnections have `scope=swarm`, `object_type=node`,
-`action=disconnected`, Docker node ID in `actor_id`, optional hostname in
-`actor_name`, and exactly one `status` attribute. Accepted status values are
-`unknown`, `down`, `disconnected`, and `missing`. A source event ID is required
-so observations from multiple managers are deduplicated.
+Swarm node records use `scope=swarm`, `object_type=node`, Docker node ID in
+`actor_id`, optional Docker node name/hostname in `actor_name`, and a required
+source event ID for cross-manager deduplication.
+
+| Action | Required attributes | Meaning |
+| --- | --- | --- |
+| `disconnected` | `previous_status=ready`, `status=unknown/down/disconnected` | Docker reported a transition out of ready |
+| `connected` | `previous_status=unknown/down/disconnected`, `status=ready` | Docker reported a transition into ready |
+| `removed` | None | Docker reported node removal; does not imply a disconnect |
+
+Connectivity events require exactly the two documented status attributes. Extra
+attributes, invalid transitions and synthetic `missing` states are rejected.
+`occurred_at` is the timestamp of the individual Docker event, not snapshot or
+retry time. See node-agent's README for the canonical source identity algorithm.
+
+For node events, `Event.node_id` is the affected node (`actor_id`), and the existing
+`SearchEvents.node_ids` filter selects that node. The observing manager is retained
+through `producer_id` and `GetProducer.metadata.node_id`. Other event types keep
+their existing producing-node attribution. No database or protobuf field migration
+is required; node events are a new event type.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;
@@ -308,6 +323,8 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | service update | `update_state_new=rollback_completed` | 20 warning | service_rollback_completed |
 | service update | `update_state_new=rollback_paused` | 30 error | service_rollback_paused |
 | node disconnected | Always | 30 error | node_disconnected |
+| node connected | Always | 10 info | node_connected |
+| node removed | Always | 10 info | node_removed |
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
 | image pull | Always | 10 info | image_pulled |
@@ -425,4 +442,3 @@ dependency-controlled queue/commit tests use generated gomock repositories.
 This version intentionally excludes PostgreSQL, partitions, read replicas,
 external REST/UI, journald collection, authentication/mTLS, deployment manifests,
 alerts, postmortems, and manual mutation/deletion APIs.
-

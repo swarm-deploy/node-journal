@@ -120,7 +120,7 @@ type Event struct {
 	ID string
 	// ProducerID identifies the sending spool.
 	ProducerID string
-	// NodeID is a snapshot of the node at ingestion.
+	// NodeID identifies the affected node for node events; otherwise the producing node.
 	NodeID string
 	// ReceivedAt is the server receipt time.
 	ReceivedAt time.Time

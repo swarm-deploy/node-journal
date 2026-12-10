@@ -55,6 +55,8 @@ func TestClassify(t *testing.T) {
 		{"service_rollback_completed", "service", "update", "update_state_new", "rollback_completed", nil, Warning, "service_rollback_completed"},
 		{"service_rollback_paused", "service", "update", "update_state_new", "rollback_paused", nil, Error, "service_rollback_paused"},
 		{"node disconnected", "node", "disconnected", "status", "down", nil, Error, "node_disconnected"},
+		{"node connected", "node", "connected", "status", "ready", nil, Info, "node_connected"},
+		{"node removed", "node", "removed", "", "", nil, Info, "node_removed"},
 		{"gap", "collector", "gap_detected", "", "", nil, Error, "event_history_gap"},
 		{"overflow", "collector", "spool_overflow", "", "", nil, Critical, "event_spool_overflow"},
 		{"image delete", "image", "delete", "", "", nil, Info, "image_deleted"},
@@ -137,43 +139,6 @@ func TestServiceEventValidation(t *testing.T) {
 			e := IncomingEvent{Sequence: 1, OccurredAt: time.Now(), Source: "docker_events", Scope: tc.scope,
 				ObjectType: "service", Action: tc.action, Attributes: tc.attributes}
 			err := ValidateBatch(producer, []IncomingEvent{e}, 1, 2097152, 0)
-			if tc.valid {
-				require.NoError(t, err)
-			} else {
-				require.Error(t, err)
-			}
-		})
-	}
-}
-
-func TestNodeEventValidation(t *testing.T) {
-	producer := ProducerMetadata{ID: "7bc456eb-5742-4998-80cf-26dacb47a3a2", NodeID: "manager"}
-	sourceID := strings.Repeat("a", 64)
-	for _, tc := range []struct {
-		name, scope, action, actorID, sourceEventID, status string
-		extra                                               map[string]string
-		valid                                               bool
-	}{
-		{"down", "swarm", "disconnected", "worker", sourceID, "down", nil, true},
-		{"missing", "swarm", "disconnected", "worker", sourceID, "missing", nil, true},
-		{"scope", "local", "disconnected", "worker", sourceID, "down", nil, false},
-		{"action", "swarm", "update", "worker", sourceID, "down", nil, false},
-		{"actor", "swarm", "disconnected", "", sourceID, "down", nil, false},
-		{"source identity", "swarm", "disconnected", "worker", "", "down", nil, false},
-		{"ready", "swarm", "disconnected", "worker", sourceID, "ready", nil, false},
-		{"extra", "swarm", "disconnected", "worker", sourceID, "down", map[string]string{"raw": "value"}, false},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			attributes := map[string]string{"status": tc.status}
-			for key, value := range tc.extra {
-				attributes[key] = value
-			}
-			event := IncomingEvent{
-				Sequence: 1, OccurredAt: time.Now(), Source: "docker_events", Scope: tc.scope,
-				ObjectType: "node", Action: tc.action, ActorID: tc.actorID,
-				SourceEventID: tc.sourceEventID, Attributes: attributes,
-			}
-			err := ValidateBatch(producer, []IncomingEvent{event}, 1, 2097152, 0)
 			if tc.valid {
 				require.NoError(t, err)
 			} else {

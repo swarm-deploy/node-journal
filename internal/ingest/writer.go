@@ -110,11 +110,17 @@ func (w *Writer) Append(ctx context.Context, p journal.ProducerMetadata, events 
 			in.ExitCode = &code
 		}
 		severity, reason := journal.Classify(in)
+		nodeID := p.NodeID
+		if in.ObjectType == "node" {
+			// The affected node can differ from the observing manager, which
+			// remains identifiable through ProducerID and producer metadata.
+			nodeID = in.ActorID
+		}
 		prepared[i] = journal.Event{
 			IncomingEvent:  in,
 			ID:             uuid.NewString(),
 			ProducerID:     p.ID,
-			NodeID:         p.NodeID,
+			NodeID:         nodeID,
 			Severity:       severity,
 			SeverityReason: reason,
 			Classifier:     journal.Classifier,
