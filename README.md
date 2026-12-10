@@ -273,13 +273,15 @@ a continuously reporting node can temporarily disappear from that reader.
 
 ## Severity
 
-The classifier version `docker-events/v2` is stored with every event alongside
-numeric severity and a stable reason. This is technical significance; expected vs.
+The classifier version `docker-events/v3` is stored with every event alongside
+numeric severity and a stable reason. New classifications apply at ingestion;
+already stored events retain their original classifier, severity and reason. This is technical significance; expected vs.
 unexpected during deployment is the responsibility of swarm-deploy.
 
 | Object/action | Condition | Severity | Reason |
 | --- | --- | --- | --- |
 | container create/start/stop/destroy | Always | 10 info | container_lifecycle |
+| container health_status | `attributes.health_status=running` | 10 info | container_health_running |
 | container health_status | `attributes.health_status=healthy` | 10 info | container_healthy |
 | container health_status | `attributes.health_status=unhealthy` | 20 warning | container_unhealthy |
 | container restart | Always | 20 warning | container_restarted |
@@ -289,6 +291,7 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | container oom | Always | 30 error | container_oom |
 | container kill | `attributes.signal=SIGTERM` / TERM / 15 | 10 info | container_terminated |
 | container kill | `attributes.signal=SIGKILL` / KILL / 9 | 20 warning | container_force_killed |
+| container kill | Other nonempty signal | 10 info | container_signal_sent |
 | service create | Always | 10 info | service_created |
 | service remove | Always | 10 info | service_removed |
 | service update | No new state | 10 info | service_updated |
@@ -301,6 +304,10 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
 | image pull | Always | 10 info | image_pulled |
+| image delete/remove | Always | 10 info | image_deleted |
+| image untag | Always | 10 info | image_untagged |
+| image tag | Always | 10 info | image_tagged |
+| image prune | Always | 10 info | image_pruned |
 | daemon reload | Always | 10 info | daemon_reloaded |
 | collector gap_detected | Always | 30 error | event_history_gap |
 | collector spool_overflow | Always | 40 critical | event_spool_overflow |
