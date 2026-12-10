@@ -13,7 +13,7 @@ const (
 	Warning    = 20
 	Error      = 30
 	Critical   = 40
-	Classifier = "docker-events/v3"
+	Classifier = "docker-events/v4"
 )
 
 var (
@@ -120,7 +120,7 @@ type Event struct {
 	ID string
 	// ProducerID identifies the sending spool.
 	ProducerID string
-	// NodeID is a snapshot of the node at ingestion.
+	// NodeID identifies the affected node for node events; otherwise the producing node.
 	NodeID string
 	// ReceivedAt is the server receipt time.
 	ReceivedAt time.Time

@@ -54,6 +54,9 @@ func TestClassify(t *testing.T) {
 		{"service_rollback_started", "service", "update", "update_state_new", "rollback_started", nil, Warning, "service_rollback_started"},
 		{"service_rollback_completed", "service", "update", "update_state_new", "rollback_completed", nil, Warning, "service_rollback_completed"},
 		{"service_rollback_paused", "service", "update", "update_state_new", "rollback_paused", nil, Error, "service_rollback_paused"},
+		{"node disconnected", "node", "disconnected", "status", "down", nil, Error, "node_disconnected"},
+		{"node connected", "node", "connected", "status", "ready", nil, Info, "node_connected"},
+		{"node removed", "node", "removed", "", "", nil, Info, "node_removed"},
 		{"gap", "collector", "gap_detected", "", "", nil, Error, "event_history_gap"},
 		{"overflow", "collector", "spool_overflow", "", "", nil, Critical, "event_spool_overflow"},
 		{"image delete", "image", "delete", "", "", nil, Info, "image_deleted"},
@@ -71,7 +74,7 @@ func TestClassify(t *testing.T) {
 			assert.Equal(t, tc.reason, reason)
 		})
 	}
-	assert.Equal(t, "docker-events/v3", Classifier)
+	assert.Equal(t, "docker-events/v4", Classifier)
 }
 func TestValidation(t *testing.T) {
 	p := ProducerMetadata{ID: "7bc456eb-5742-4998-80cf-26dacb47a3a2", NodeID: "node"}

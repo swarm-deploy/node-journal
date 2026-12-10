@@ -87,6 +87,8 @@ enum SortOrder {
 message Event {
   string id = 1;
   string producer_id = 2;
+  // Affected node for node events; otherwise the producing node.
+  // The observing manager is available through producer_id and GetProducer.
   string node_id = 3;
   google.protobuf.Timestamp received_at = 4;
   IncomingEvent event = 5;

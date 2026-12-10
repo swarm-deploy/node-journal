@@ -72,6 +72,10 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 			if err := validateService(e); err != nil {
 				return err
 			}
+		case "node":
+			if err := validateNode(e); err != nil {
+				return err
+			}
 		case "container", "network", "volume", "image", "daemon", "collector":
 		default:
 			return &Invalid{"unsupported object_type"}

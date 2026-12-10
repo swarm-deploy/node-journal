@@ -57,6 +57,15 @@ func Classify(e IncomingEvent) (int, string) {
 			}
 			return Info, "service_updated"
 		}
+	case "node":
+		switch e.Action {
+		case "disconnected":
+			return Error, "node_disconnected"
+		case "connected":
+			return Info, "node_connected"
+		case "removed":
+			return Info, "node_removed"
+		}
 	case "network":
 		switch e.Action {
 		case "create", "destroy", "connect", "disconnect":
