@@ -255,9 +255,10 @@ func (x *ProducerMetadata) GetAgentVersion() string {
 type IncomingEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Starts at 1. Supported range: 1..9223372036854775806.
-	Sequence   uint64                 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	Sequence uint64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
+	// Source timestamp, or the UTC detection time for a procfs observation.
 	OccurredAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
-	// MVP accepts docker_events. Kept a string for future sources.
+	// Accepts docker_events and local procfs observations.
 	Source     string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
 	Scope      string `protobuf:"bytes,4,opt,name=scope,proto3" json:"scope,omitempty"`
 	ObjectType string `protobuf:"bytes,5,opt,name=object_type,json=objectType,proto3" json:"object_type,omitempty"`
@@ -274,8 +275,8 @@ type IncomingEvent struct {
 	ExitCode    *int32 `protobuf:"varint,15,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
 	// For service/update: image_old/new, replicas_old/new and update_state_old/new.
 	Attributes map[string]string `protobuf:"bytes,16,rep,name=attributes,proto3" json:"attributes,omitempty" protobuf_key:"bytes,1,opt,name=key" protobuf_val:"bytes,2,opt,name=value"`
-	// Stable within source. docker_events uses 64 lowercase SHA-256 hex digits.
-	// Omitted or empty IDs use producer sequence deduplication only.
+	// Stable within source, using 64 lowercase SHA-256 hex digits.
+	// Required for procfs. An omitted or empty Docker ID uses sequence deduplication only.
 	SourceEventId *string `protobuf:"bytes,17,opt,name=source_event_id,json=sourceEventId,proto3,oneof" json:"source_event_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -696,7 +697,7 @@ type Event struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	ProducerId string                 `protobuf:"bytes,2,opt,name=producer_id,json=producerId,proto3" json:"producer_id,omitempty"`
-	// Affected node for node events; otherwise the producing node.
+	// Affected node for Swarm node events; otherwise the producing node.
 	// The observing manager is available through producer_id and GetProducer.
 	NodeId         string                 `protobuf:"bytes,3,opt,name=node_id,json=nodeId,proto3" json:"node_id,omitempty"`
 	ReceivedAt     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=received_at,json=receivedAt,proto3" json:"received_at,omitempty"`

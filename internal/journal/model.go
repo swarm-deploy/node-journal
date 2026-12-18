@@ -78,7 +78,7 @@ func (p Producer) Stale(now time.Time, after time.Duration) bool {
 type IncomingEvent struct {
 	// Sequence is a positive, contiguous spool position.
 	Sequence uint64
-	// OccurredAt is the source timestamp.
+	// OccurredAt is the source timestamp, or the detection time for a procfs observation.
 	OccurredAt time.Time
 	// Source identifies the collector protocol.
 	Source string
@@ -120,7 +120,7 @@ type Event struct {
 	ID string
 	// ProducerID identifies the sending spool.
 	ProducerID string
-	// NodeID identifies the affected node for node events; otherwise the producing node.
+	// NodeID identifies the affected node for Swarm node events; otherwise the producing node.
 	NodeID string
 	// ReceivedAt is the server receipt time.
 	ReceivedAt time.Time

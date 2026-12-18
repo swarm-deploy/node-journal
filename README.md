@@ -141,7 +141,7 @@ never creates an event or changes sequence/source timestamp state. The response
 contains the committed sequence and server time. Producer liveness never moves
 backward due to a server clock adjustment.
 
-MVP accepts `source="docker_events"`; source remains a string for extensibility.
+The journal accepts `source="docker_events"` and `source="procfs"`.
 Allowed object types: container, network, volume, image, daemon, service, node, collector.
 `sequence`, `occurred_at`, `source`, `scope`, `object_type`, and `action` are
 required. Object identifiers and enrichment fields may be absent, since daemon
@@ -179,11 +179,20 @@ attributes, invalid transitions and synthetic `missing` states are rejected.
 `occurred_at` is the timestamp of the individual Docker event, not snapshot or
 retry time. See node-agent's README for the canonical source identity algorithm.
 
-For node events, `Event.node_id` is the affected node (`actor_id`), and the existing
+For Swarm node events, `Event.node_id` is the affected node (`actor_id`), and the existing
 `SearchEvents.node_ids` filter selects that node. The observing manager is retained
 through `producer_id` and `GetProducer.metadata.node_id`. Other event types keep
 their existing producing-node attribution. No database or protobuf field migration
-is required; node events are a new event type.
+is required.
+
+Local `procfs` events use `scope=local` and the producer's node ID as
+`Event.node_id`. The two accepted type/action pairs are `node/rebooted` with
+the producer's node ID as `actor_id`, and `daemon/restarted` with its Engine ID
+as `actor_id`. Both require a stable lowercase SHA-256 `source_event_id` and
+empty attributes and enrichment fields. `occurred_at` is when the agent detected
+the change in UTC. The actual transition may have happened earlier. Several
+transitions between observations can produce one confirmed change. An empty
+result leaves the cause of an outage unknown.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;
@@ -294,7 +303,7 @@ a continuously reporting node can temporarily disappear from that reader.
 
 ## Severity
 
-The classifier version `docker-events/v3` is stored with every event alongside
+The classifier version `docker-events/v4` is stored with every event alongside
 numeric severity and a stable reason. New classifications apply at ingestion;
 already stored events retain their original classifier, severity and reason. This is technical significance; expected vs.
 unexpected during deployment is the responsibility of swarm-deploy.
@@ -325,6 +334,7 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | node disconnected | Always | 30 error | node_disconnected |
 | node connected | Always | 10 info | node_connected |
 | node removed | Always | 10 info | node_removed |
+| node rebooted | Local boot change detected via procfs | 10 info | node_rebooted |
 | network create/destroy/connect/disconnect | Always | 10 info | network_event |
 | volume create/destroy/mount/unmount | Always | 10 info | volume_event |
 | image pull | Always | 10 info | image_pulled |
@@ -333,6 +343,7 @@ unexpected during deployment is the responsibility of swarm-deploy.
 | image tag | Always | 10 info | image_tagged |
 | image prune | Always | 10 info | image_pruned |
 | daemon reload | Always | 10 info | daemon_reloaded |
+| daemon restarted | Local Docker process changed during the same boot | 10 info | daemon_restarted |
 | collector gap_detected | Always | 30 error | event_history_gap |
 | collector spool_overflow | Always | 40 critical | event_spool_overflow |
 | Other valid combinations | Always | 10 info | unclassified_event |

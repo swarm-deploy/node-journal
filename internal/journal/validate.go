@@ -10,7 +10,7 @@ import (
 	"github.com/google/uuid"
 )
 
-var dockerSourceID = regexp.MustCompile(`^[0-9a-f]{64}$`)
+var sourceIDFormat = regexp.MustCompile(`^[0-9a-f]{64}$`)
 
 // ValidateProducer checks bounded, normalized metadata.
 func ValidateProducer(p ProducerMetadata) error {
@@ -57,28 +57,12 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 		if !ValidTime(e.OccurredAt) {
 			return &Invalid{"occurred_at must be in [1678,2262)"}
 		}
-		if e.Source != "docker_events" {
-			return &Invalid{"unsupported source"}
-		}
-		if e.SourceEventID != "" && (len(e.SourceEventID) != 64 || !dockerSourceID.MatchString(e.SourceEventID)) {
-			return &Invalid{"docker source_event_id must be 64 lowercase hex digits"}
+		if err := validateSource(p, e); err != nil {
+			return err
 		}
 		size += len(e.SourceEventID)
 		if len(e.Attributes) > 128 {
 			return &Invalid{"at most 128 attributes are allowed"}
-		}
-		switch e.ObjectType {
-		case "service":
-			if err := validateService(e); err != nil {
-				return err
-			}
-		case "node":
-			if err := validateNode(e); err != nil {
-				return err
-			}
-		case "container", "network", "volume", "image", "daemon", "collector":
-		default:
-			return &Invalid{"unsupported object_type"}
 		}
 		if strings.TrimSpace(e.Action) == "" || strings.TrimSpace(e.Scope) == "" {
 			return &Invalid{"action and scope are required"}
@@ -116,4 +100,31 @@ func ValidateBatch(p ProducerMetadata, events []IncomingEvent, maxCount, maxByte
 		return &Invalid{"request exceeds max_request_bytes"}
 	}
 	return nil
+}
+
+func validateSource(p ProducerMetadata, e IncomingEvent) error {
+	if e.SourceEventID != "" && !sourceIDFormat.MatchString(e.SourceEventID) {
+		return &Invalid{"source_event_id must be 64 lowercase hex digits"}
+	}
+	switch e.Source {
+	case "procfs":
+		return validateProcfs(p, e)
+	case "docker_events":
+		switch e.ObjectType {
+		case "service":
+			return validateService(e)
+		case "node":
+			return validateNode(e)
+		case "daemon":
+			if e.Action == "restarted" {
+				return &Invalid{"daemon restarted events require procfs source"}
+			}
+		case "container", "network", "volume", "image", "collector":
+		default:
+			return &Invalid{"unsupported object_type"}
+		}
+		return nil
+	default:
+		return &Invalid{"unsupported source"}
+	}
 }
