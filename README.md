@@ -189,10 +189,13 @@ Local `procfs` events use `scope=local` and the producer's node ID as
 `Event.node_id`. The two accepted type/action pairs are `node/rebooted` with
 the producer's node ID as `actor_id`, and `daemon/restarted` with its Engine ID
 as `actor_id`. Both require a stable lowercase SHA-256 `source_event_id` and
-empty attributes and enrichment fields. `occurred_at` is when the agent detected
-the change in UTC. The actual transition may have happened earlier. Several
-transitions between observations can produce one confirmed change. An empty
-result leaves the cause of an outage unknown.
+empty attributes and enrichment fields. For `node/rebooted`, `occurred_at` is the
+OS boot time from Linux. For `daemon/restarted`, it estimates when the new
+dockerd process started. Both times are UTC and use detection time as a fallback
+if the source time is unavailable or invalid. A higher sequence can therefore
+precede a lower one in chronological searches. `received_at` remains the time
+the journal received the event. Several transitions between observations can
+produce one confirmed change. An empty result leaves the outage cause unknown.
 
 Limits default to 500 events and 2 MiB per decoded protobuf request. The application
 also validates count and payload size. Each text field is at most 4096 bytes;

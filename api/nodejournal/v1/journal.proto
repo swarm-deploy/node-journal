@@ -27,7 +27,8 @@ message ProducerMetadata {
 message IncomingEvent {
   // Starts at 1. Supported range: 1..9223372036854775806.
   uint64 sequence = 1;
-  // Source timestamp, or the UTC detection time for a procfs observation.
+  // Source timestamp in UTC. For procfs this estimates OS boot or dockerd
+  // process start, falling back to detection time if unavailable or invalid.
   google.protobuf.Timestamp occurred_at = 2;
   // Accepts docker_events and local procfs observations.
   string source = 3;

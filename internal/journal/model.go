@@ -78,7 +78,8 @@ func (p Producer) Stale(now time.Time, after time.Duration) bool {
 type IncomingEvent struct {
 	// Sequence is a positive, contiguous spool position.
 	Sequence uint64
-	// OccurredAt is the source timestamp, or the detection time for a procfs observation.
+	// OccurredAt is the source timestamp. Procfs uses OS boot or dockerd start
+	// time when available and valid, otherwise the agent's detection time.
 	OccurredAt time.Time
 	// Source identifies the collector protocol.
 	Source string

@@ -65,3 +65,36 @@ func TestProcfsDeliveryAndWorkerSearch(t *testing.T) {
 		assert.True(t, proto.Equal(row, saved.Event))
 	}
 }
+
+func TestLateProcfsEventsSortBeforeContainerStarts(t *testing.T) {
+	conn := startTestServer(t, "all")
+	write, read := pb.NewJournalWriteServiceClient(conn), pb.NewJournalReadServiceClient(conn)
+	ctx := t.Context()
+	boot := time.Now().UTC().Truncate(time.Second).Add(-time.Minute)
+	daemon := boot.Add(15*time.Second + 230*time.Millisecond)
+	batch := &pb.AppendEventsRequest{
+		Producer: &pb.ProducerMetadata{Id: uuid.NewString(), NodeId: "worker", EngineId: "engine"},
+		Events: []*pb.IncomingEvent{
+			{Sequence: 1, OccurredAt: timestamppb.New(boot.Add(5 * time.Second)), Source: "docker_events",
+				Scope: "local", ObjectType: "container", Action: "start"},
+			{Sequence: 2, OccurredAt: timestamppb.New(boot), Source: "procfs", Scope: "local",
+				ObjectType: "node", Action: "rebooted", ActorId: "worker", SourceEventId: new(strings.Repeat("a", 64))},
+			{Sequence: 3, OccurredAt: timestamppb.New(daemon.Add(time.Second)), Source: "docker_events",
+				Scope: "local", ObjectType: "container", Action: "start"},
+			{Sequence: 4, OccurredAt: timestamppb.New(daemon), Source: "procfs", Scope: "local",
+				ObjectType: "daemon", Action: "restarted", ActorId: "engine", SourceEventId: new(strings.Repeat("b", 64))},
+		},
+	}
+	ack, err := write.AppendEvents(ctx, batch)
+	require.NoError(t, err)
+	require.EqualValues(t, 4, ack.AcknowledgedSequence)
+	page, err := read.SearchEvents(ctx, &pb.SearchEventsRequest{
+		From: timestamppb.New(boot), NodeIds: []string{"worker"}, SortOrder: pb.SortOrder_SORT_ORDER_ASC,
+	})
+	require.NoError(t, err)
+	require.Len(t, page.Events, 4)
+	for i, index := range []int{1, 0, 3, 2} {
+		assert.True(t, proto.Equal(batch.Events[index], page.Events[i].Event))
+		assert.True(t, page.Events[i].ReceivedAt.AsTime().After(daemon))
+	}
+}

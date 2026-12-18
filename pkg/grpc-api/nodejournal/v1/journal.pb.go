@@ -256,7 +256,8 @@ type IncomingEvent struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Starts at 1. Supported range: 1..9223372036854775806.
 	Sequence uint64 `protobuf:"varint,1,opt,name=sequence,proto3" json:"sequence,omitempty"`
-	// Source timestamp, or the UTC detection time for a procfs observation.
+	// Source timestamp in UTC. For procfs this estimates OS boot or dockerd
+	// process start, falling back to detection time if unavailable or invalid.
 	OccurredAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=occurred_at,json=occurredAt,proto3" json:"occurred_at,omitempty"`
 	// Accepts docker_events and local procfs observations.
 	Source     string `protobuf:"bytes,3,opt,name=source,proto3" json:"source,omitempty"`
