@@ -27,8 +27,10 @@ message ProducerMetadata {
 message IncomingEvent {
   // Starts at 1. Supported range: 1..9223372036854775806.
   uint64 sequence = 1;
+  // Source timestamp in UTC. For procfs this estimates OS boot or dockerd
+  // process start, falling back to detection time if unavailable or invalid.
   google.protobuf.Timestamp occurred_at = 2;
-  // MVP accepts docker_events. Kept a string for future sources.
+  // Accepts docker_events and local procfs observations.
   string source = 3;
   string scope = 4;
   string object_type = 5;
@@ -45,8 +47,8 @@ message IncomingEvent {
   optional int32 exit_code = 15;
   // For service/update: image_old/new, replicas_old/new and update_state_old/new.
   map<string, string> attributes = 16;
-  // Stable within source. docker_events uses 64 lowercase SHA-256 hex digits.
-  // Omitted or empty IDs use producer sequence deduplication only.
+  // Stable within source, using 64 lowercase SHA-256 hex digits.
+  // Required for procfs. An omitted or empty Docker ID uses sequence deduplication only.
   optional string source_event_id = 17;
 }
 message AppendEventsRequest {
@@ -87,7 +89,7 @@ enum SortOrder {
 message Event {
   string id = 1;
   string producer_id = 2;
-  // Affected node for node events; otherwise the producing node.
+  // Affected node for Swarm node events; otherwise the producing node.
   // The observing manager is available through producer_id and GetProducer.
   string node_id = 3;
   google.protobuf.Timestamp received_at = 4;

@@ -111,7 +111,7 @@ func (w *Writer) Append(ctx context.Context, p journal.ProducerMetadata, events 
 		}
 		severity, reason := journal.Classify(in)
 		nodeID := p.NodeID
-		if in.ObjectType == "node" {
+		if in.Source == "docker_events" && in.ObjectType == "node" {
 			// The affected node can differ from the observing manager, which
 			// remains identifiable through ProducerID and producer metadata.
 			nodeID = in.ActorID

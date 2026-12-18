@@ -4,6 +4,11 @@ import "strings"
 
 // Classify assigns technical severity without consulting deployment state.
 func Classify(e IncomingEvent) (int, string) {
+	if e.Source == "procfs" {
+		if reason := procfsReason(e); reason != "" {
+			return Info, reason
+		}
+	}
 	if e.Source != "docker_events" {
 		return Info, "unclassified_event"
 	}
