@@ -132,6 +132,7 @@ message NodeStorageBrief {
   bool has_read_only_fs = 7;
   SnapshotState filesystems_state = 8;
   SnapshotState volumes_state = 9;
+  bool capacity_incomplete = 10;  // Ёмкость разделяемых пулов исключена из итогов
 }
 
 message GetNodeStorageDetailRequest {

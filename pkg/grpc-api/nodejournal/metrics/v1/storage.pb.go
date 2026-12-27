@@ -883,6 +883,7 @@ type NodeStorageBrief struct {
 	HasReadOnlyFs      bool                   `protobuf:"varint,7,opt,name=has_read_only_fs,json=hasReadOnlyFs,proto3" json:"has_read_only_fs,omitempty"`
 	FilesystemsState   *SnapshotState         `protobuf:"bytes,8,opt,name=filesystems_state,json=filesystemsState,proto3" json:"filesystems_state,omitempty"`
 	VolumesState       *SnapshotState         `protobuf:"bytes,9,opt,name=volumes_state,json=volumesState,proto3" json:"volumes_state,omitempty"`
+	CapacityIncomplete bool                   `protobuf:"varint,10,opt,name=capacity_incomplete,json=capacityIncomplete,proto3" json:"capacity_incomplete,omitempty"` // Ёмкость разделяемых пулов исключена из итогов
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -978,6 +979,13 @@ func (x *NodeStorageBrief) GetVolumesState() *SnapshotState {
 		return x.VolumesState
 	}
 	return nil
+}
+
+func (x *NodeStorageBrief) GetCapacityIncomplete() bool {
+	if x != nil {
+		return x.CapacityIncomplete
+	}
+	return false
 }
 
 type GetNodeStorageDetailRequest struct {
@@ -1734,7 +1742,7 @@ const file_nodejournal_metrics_v1_storage_proto_rawDesc = "" +
 	"\x05nodes\x18\b \x03(\v25.swarm_deploy.nodejournal.metrics.v1.NodeStorageBriefR\x05nodes\x124\n" +
 	"\x16measured_volumes_count\x18\t \x01(\rR\x14measuredVolumesCount\x12A\n" +
 	"\x1dmeasured_unused_volumes_count\x18\n" +
-	" \x01(\rR\x1ameasuredUnusedVolumesCount\"\x9f\x04\n" +
+	" \x01(\rR\x1ameasuredUnusedVolumesCount\"\xd0\x04\n" +
 	"\x10NodeStorageBrief\x12\x17\n" +
 	"\anode_id\x18\x01 \x01(\tR\x06nodeId\x12(\n" +
 	"\x10total_disk_bytes\x18\x02 \x01(\x04R\x0etotalDiskBytes\x120\n" +
@@ -1744,7 +1752,9 @@ const file_nodejournal_metrics_v1_storage_proto_rawDesc = "" +
 	"\funused_bytes\x18\x06 \x01(\x04R\vunusedBytes\x12'\n" +
 	"\x10has_read_only_fs\x18\a \x01(\bR\rhasReadOnlyFs\x12_\n" +
 	"\x11filesystems_state\x18\b \x01(\v22.swarm_deploy.nodejournal.metrics.v1.SnapshotStateR\x10filesystemsState\x12W\n" +
-	"\rvolumes_state\x18\t \x01(\v22.swarm_deploy.nodejournal.metrics.v1.SnapshotStateR\fvolumesStateB\x17\n" +
+	"\rvolumes_state\x18\t \x01(\v22.swarm_deploy.nodejournal.metrics.v1.SnapshotStateR\fvolumesState\x12/\n" +
+	"\x13capacity_incomplete\x18\n" +
+	" \x01(\bR\x12capacityIncompleteB\x17\n" +
 	"\x15_max_fs_usage_percentB\x13\n" +
 	"\x11_min_days_to_full\"6\n" +
 	"\x1bGetNodeStorageDetailRequest\x12\x17\n" +
