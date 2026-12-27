@@ -1,0 +1,205 @@
+syntax = "proto3";
+
+package swarm_deploy.nodejournal.metrics.v1;
+
+option go_package = "github.com/swarm-deploy/node-journal/pkg/grpc-api/nodejournal/metrics/v1;metricsv1";
+
+import "google/protobuf/timestamp.proto";
+import "nodejournal/metrics/v1/metrics.proto";
+
+service StorageIngestService {
+  // Полный снимок файловых систем ноды
+  rpc ReportNodeFilesystems(ReportNodeFilesystemsRequest) returns (ReportStorageResponse);
+  // Полный снимок томов и результаты фонового замера
+  rpc ReportNodeVolumes(ReportNodeVolumesRequest) returns (ReportStorageResponse);
+}
+
+service StorageProfileService {
+  rpc GetClusterStorageOverview(GetClusterStorageOverviewRequest) returns (GetClusterStorageOverviewResponse);
+  rpc GetNodeStorageDetail(GetNodeStorageDetailRequest) returns (GetNodeStorageDetailResponse);
+  rpc ListClusterVolumes(ListClusterVolumesRequest) returns (ListClusterVolumesResponse);
+  rpc GetVolumeProfile(GetVolumeProfileRequest) returns (GetVolumeProfileResponse);
+}
+
+enum VolumeStatus {
+  VOLUME_STATUS_UNSPECIFIED = 0;
+  VOLUME_STATUS_IN_USE = 1;            // Есть хотя бы один running-контейнер
+  VOLUME_STATUS_ATTACHED_STOPPED = 2;  // Привязан только к остановленным контейнерам
+  VOLUME_STATUS_UNUSED = 3;            // Нет подключений к контейнерам на ноде
+}
+
+enum VolumeSizingStatus {
+  VOLUME_SIZING_STATUS_UNSPECIFIED = 0;
+  VOLUME_SIZING_STATUS_OK = 1;
+  VOLUME_SIZING_STATUS_PENDING = 2;    // Инвентаризирован, но ещё не просканирован
+  VOLUME_SIZING_STATUS_TIMEOUT = 3;
+  VOLUME_SIZING_STATUS_NOT_FOUND = 4;
+  VOLUME_SIZING_STATUS_ERROR = 5;
+}
+
+// --- Ingest ---
+
+message ReportNodeFilesystemsRequest {
+  string node_id = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  repeated NodeFilesystemSnapshot filesystems = 3;
+  bool complete = 4;
+}
+
+message NodeFilesystemSnapshot {
+  string device = 1;        // например, /dev/nvme0n1p1
+  reserved 2;
+  string mount_point = 3;   // /, /var/lib/docker, /mnt/data
+  string fs_type = 4;       // ext4, xfs, btrfs
+  uint64 total_bytes = 5;
+  uint64 used_bytes = 6;
+  uint64 available_bytes = 7;
+  uint64 inodes_total = 8;
+  uint64 inodes_used = 9;
+  uint64 inodes_free = 10;
+  bool read_only = 11;
+}
+
+message ReportNodeVolumesRequest {
+  string node_id = 1;
+  google.protobuf.Timestamp collected_at = 2;
+  repeated NodeVolumeSnapshot volumes = 3;
+  bool complete = 4;
+}
+
+message VolumeAttachment {
+  string container_id = 1;
+  string container_name = 2;
+  ContainerKind kind = 3;
+  string stack_name = 4;
+  string service_name = 5;
+  string destination = 6;
+  bool rw = 7;
+  bool container_running = 8;
+}
+
+message NodeVolumeSnapshot {
+  string volume_name = 1;
+  string driver = 2;
+  string mountpoint = 3;
+  reserved 4;
+  VolumeStatus status = 5;
+  google.protobuf.Timestamp created_at = 6;
+  map<string, string> labels = 7;
+  repeated VolumeAttachment attachments = 8;
+
+  optional uint64 size_bytes = 9;
+  optional uint64 inode_count = 10;
+  VolumeSizingStatus sizing_status = 11;
+  google.protobuf.Timestamp sized_at = 12;
+  uint32 scan_duration_ms = 13;
+  optional string filesystem_device = 14;  // Значение device родительской ФС на этой ноде
+}
+
+message ReportStorageResponse {
+  uint32 accepted = 1;
+}
+
+// --- Query ---
+
+message SnapshotState {
+  google.protobuf.Timestamp collected_at = 1;
+  bool stale = 2;
+}
+
+message GetClusterStorageOverviewRequest {}
+
+message GetClusterStorageOverviewResponse {
+  uint64 total_disk_bytes = 1;
+  uint64 used_disk_bytes = 2;
+  uint64 available_disk_bytes = 3;
+  uint64 total_volumes_bytes = 4;
+  uint64 unused_bytes = 5;          // Сумма известных размеров томов без подключений
+  uint32 total_volumes_count = 6;
+  uint32 unused_volumes_count = 7;
+  repeated NodeStorageBrief nodes = 8;  // Все ноды хотя бы с одним видом снимка
+  uint32 measured_volumes_count = 9;
+  uint32 measured_unused_volumes_count = 10;
+}
+
+message NodeStorageBrief {
+  string node_id = 1;
+  uint64 total_disk_bytes = 2;
+  uint64 available_disk_bytes = 3;
+  optional double max_fs_usage_percent = 4;
+  optional double min_days_to_full = 5;
+  uint64 unused_bytes = 6;
+  bool has_read_only_fs = 7;
+  SnapshotState filesystems_state = 8;
+  SnapshotState volumes_state = 9;
+}
+
+message GetNodeStorageDetailRequest {
+  string node_id = 1;
+}
+
+message GetNodeStorageDetailResponse {
+  string node_id = 1;
+  repeated NodeFilesystemProfile filesystems = 2;
+  repeated VolumeSummary volumes = 3;
+  SnapshotState filesystems_state = 4;
+  SnapshotState volumes_state = 5;
+}
+
+message NodeFilesystemProfile {
+  NodeFilesystemSnapshot current = 1;
+  optional double usage_percent = 2;
+  optional double inode_usage_percent = 3;
+  optional uint64 volumes_bytes = 4;
+  optional uint64 unattributed_bytes = 5;  // Только для согласованных данных
+  optional double growth_bytes_per_day_7d = 6;
+  optional double days_to_full = 7;
+  string breakdown_unavailable_reason = 8;
+}
+
+message ListClusterVolumesRequest {
+  string node_id = 1;
+  string stack_name = 2;
+  string service_name = 3;
+  VolumeStatus status = 4;
+  uint32 limit = 5;  // После сортировки по size_bytes DESC NULLS LAST, node_id ASC, volume_name ASC
+}
+
+message ListClusterVolumesResponse {
+  repeated VolumeSummary volumes = 1;
+}
+
+message VolumeSummary {
+  string node_id = 1;
+  string volume_name = 2;
+  string driver = 3;
+  optional string fs_mount_point = 4;
+  VolumeStatus status = 5;
+  VolumeSizingStatus sizing_status = 6;
+  optional uint64 size_bytes = 7;
+  optional uint64 inode_count = 8;
+  optional double growth_bytes_per_day_7d = 9;
+  repeated VolumeAttachment attachments = 10;
+  google.protobuf.Timestamp sized_at = 11;
+  SnapshotState volumes_state = 12;
+  google.protobuf.Timestamp created_at = 13;
+}
+
+message GetVolumeProfileRequest {
+  string node_id = 1;
+  string volume_name = 2;
+  uint32 lookback_days = 3;              // По умолчанию: 7
+}
+
+message StorageTimelinePoint {
+  google.protobuf.Timestamp timestamp = 1;
+  uint64 size_bytes = 2;
+  uint64 inode_count = 3;
+}
+
+message GetVolumeProfileResponse {
+  VolumeSummary summary = 1;
+  NodeFilesystemProfile parent_filesystem = 2;
+  repeated StorageTimelinePoint timeline = 3;
+  SnapshotState filesystems_state = 4;
+}
