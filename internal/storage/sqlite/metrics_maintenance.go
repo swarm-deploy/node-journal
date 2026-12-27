@@ -63,10 +63,17 @@ func (s *MetricsStore) compressHour(ctx context.Context, db *goqu.Database, hour
 	})
 }
 
+func bucketStartSec(atNS int64, width time.Duration) int64 {
+	return time.Unix(0, atNS).UTC().Truncate(width).Unix()
+}
+
 // Retain deletes at most 1,000 primary keys per transaction, allowing other
 // SQLite writers to make progress between batches.
-func (s *MetricsStore) Retain(ctx context.Context, warm, cold, nodes time.Time) error {
+func (s *MetricsStore) Retain(ctx context.Context, warm, cold, now time.Time) error {
 	db := goqu.New("sqlite3", s.write)
+	nodes := now.Add(-metrics.HeadroomTTL)
+	hourly := bucketStartSec(now.Add(-14*24*time.Hour).UnixNano(), time.Hour)
+	daily := bucketStartSec(now.Add(-90*24*time.Hour).UnixNano(), 24*time.Hour)
 	for _, spec := range []struct {
 		table      string
 		keys       []interface{}
@@ -74,6 +81,10 @@ func (s *MetricsStore) Retain(ctx context.Context, warm, cold, nodes time.Time) 
 		timeColumn string
 		before     int64
 	}{
+		{fsHourly, []interface{}{"node_id", "device", "bucket_ts"}, "(node_id,device,bucket_ts) IN ?", "bucket_ts", hourly},
+		{fsDaily, []interface{}{"node_id", "device", "bucket_ts"}, "(node_id,device,bucket_ts) IN ?", "bucket_ts", daily},
+		{volumeHourly, []interface{}{"node_id", "volume_name", "bucket_ts"}, "(node_id,volume_name,bucket_ts) IN ?", "bucket_ts", hourly},
+		{volumeDaily, []interface{}{"node_id", "volume_name", "bucket_ts"}, "(node_id,volume_name,bucket_ts) IN ?", "bucket_ts", daily},
 		{warmTable, []interface{}{"workload_name", "container_id", "bucket_ts"}, "(workload_name,container_id,bucket_ts) IN ?", "bucket_ts", warm.Unix()},
 		{coldTable, []interface{}{"kind", "workload_name", "bucket_ts"}, "(kind,workload_name,bucket_ts) IN ?", "bucket_ts", cold.Unix()},
 		{"node_headroom", []interface{}{"node_id"}, "node_id IN ?", "updated_at", nodes.UnixNano()},

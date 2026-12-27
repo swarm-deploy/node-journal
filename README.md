@@ -47,8 +47,8 @@ One binary selects services at composition time:
 | Mode | gRPC API | Background work |
 | --- | --- | --- |
 | `all` (default) | Journal and resource read/write services | Event writer, resource rollups, retention, storage metrics |
-| `write` | AppendEvents, Heartbeat, PushMetricsBatch | Event writer, resource rollups, retention, storage metrics |
-| `read` | Journal reads and ResourceProfileService | Storage metrics |
+| `write` | AppendEvents, Heartbeat, PushMetricsBatch, StorageIngestService | Event writer, resource rollups, retention, storage metrics |
+| `read` | Journal reads, ResourceProfileService, StorageProfileService | Storage metrics |
 
 `grpc.health.v1.Health` is available in every mode. Check the empty service name
 for overall readiness or the fully qualified name of a registered service. No
@@ -303,6 +303,39 @@ Headroom expires two minutes after collection. Flush also persists the latest
 live observation per node. A separate reader can therefore see a node for up
 to two minutes after its last persisted observation. Between five-minute flushes
 a continuously reporting node can temporarily disappear from that reader.
+
+### Node storage observations
+
+[Storage RPCs](api/nodejournal/metrics/v1/storage.proto) use the same
+`resource_metrics` switch and database. `StorageIngestService` accepts
+independent complete filesystem and volume inventories. An empty inventory
+clears that node's current entries for the reported kind. A repeated collection
+time is a no-op with zero accepted entries. Older reports fail with
+`FailedPrecondition`. A missing snapshot state means the node has never
+reported that kind. A snapshot becomes stale after 15 minutes. Details retain
+the last values and cluster totals include only fresh inventories of each kind.
+
+`StorageProfileService` returns the cluster overview, node details, the filtered
+volume list and individual volume profiles. A volume belongs to a node and its
+Docker creation time identifies its instance. A new instance or an observed
+disappearance clears the previous size and history. Without creation time,
+only the current report can supply a size. Scan failures preserve the last
+successful measurement of the same instance. A missing size is unknown and
+zero is a measured value. `UNUSED` means no local container mounts the volume.
+A service specification can still reference it.
+
+Filesystem and volume histories retain hourly buckets for 14 days and daily
+buckets for 90 days. The volume timeline defaults to seven days and switches
+to daily buckets above 14 days. The seven-day trend uses hourly last values
+with at least three days between the first and last observations. Forecasts
+use available bytes and the growth of the whole filesystem. Shared ZFS datasets
+remain visible individually. When multiple datasets share a pool, the overview
+excludes that pool from capacity totals and marks the node's capacity incomplete.
+
+The writer upgrades `metrics.db` from schema 1 to 4. Start the writer before
+separate readers. A binary that requires schema 1 refuses to start on schema 4.
+Use a schema-compatible binary for rollback. Reversing migrations 2–4 removes
+all storage observations while preserving the original resource tables.
 
 ## Severity
 

@@ -155,6 +155,14 @@ type FlushBatch struct {
 }
 
 type Repository interface {
+	// ReportFilesystems replaces one node's filesystem inventory atomically.
+	ReportFilesystems(context.Context, string, int64, []Filesystem) (uint32, error)
+	// ReportVolumes replaces one node's volumes, attachments and measurements atomically.
+	ReportVolumes(context.Context, string, int64, []Volume) (uint32, error)
+	// ListVolumes selects unique volumes in descending size order.
+	ListVolumes(context.Context, VolumeFilter) ([]ListedVolume, error)
+	// Storage reads a consistent view across both inventories and their histories.
+	Storage(context.Context, StorageQuery) ([]NodeStorage, error)
 	// Restore returns unfinished buckets and the start of the next writable bucket.
 	Restore(context.Context) ([]Bucket, int64, error)
 	// Save atomically replaces rollups, checkpoints unfinished buckets and persists headroom.

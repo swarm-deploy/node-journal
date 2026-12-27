@@ -10,7 +10,7 @@ import (
 const Version int64 = 2
 
 // MetricsVersion is the supported resource metrics schema version.
-const MetricsVersion int64 = 1
+const MetricsVersion int64 = 4
 
 //go:embed events/*.sql metrics/*.sql
 var files embed.FS

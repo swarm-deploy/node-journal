@@ -79,7 +79,7 @@ func (s *Service) runMaintenance(ctx context.Context, notifications <-chan struc
 		}
 		err := s.repo.Downsample(ctx, hour)
 		if err == nil {
-			err = s.repo.Retain(ctx, warmCutoff(now, s.warmRetention), now.Add(-coldRetention), now.Add(-HeadroomTTL))
+			err = s.repo.Retain(ctx, warmCutoff(now, s.warmRetention), now.Add(-coldRetention), now)
 		}
 		if err != nil {
 			if ctx.Err() == nil {
