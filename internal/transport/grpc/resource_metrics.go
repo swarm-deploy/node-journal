@@ -24,6 +24,10 @@ type ResourceServer struct {
 	pb.UnimplementedMetricsIngestServiceServer
 	// UnimplementedResourceProfileServiceServer enables compatible RPC additions.
 	pb.UnimplementedResourceProfileServiceServer
+	// UnimplementedStorageIngestServiceServer enables compatible RPC additions.
+	pb.UnimplementedStorageIngestServiceServer
+	// UnimplementedStorageProfileServiceServer enables compatible RPC additions.
+	pb.UnimplementedStorageProfileServiceServer
 	service *metrics.Service
 }
 
@@ -143,9 +147,9 @@ func (s *ResourceServer) GetServiceResourceProfile(ctx context.Context, r *pb.Ge
 	return out, nil
 }
 
-func containerProto(c metrics.Container) *pb.ContainerMetadata {
+func kindProto(k string) pb.ContainerKind {
 	kind := pb.ContainerKind_CONTAINER_KIND_UNSPECIFIED
-	switch c.Kind {
+	switch k {
 	case metrics.Swarm:
 		kind = pb.ContainerKind_SWARM_TASK
 	case metrics.Compose:
@@ -153,7 +157,11 @@ func containerProto(c metrics.Container) *pb.ContainerMetadata {
 	case metrics.Standalone:
 		kind = pb.ContainerKind_STANDALONE
 	}
-	return &pb.ContainerMetadata{ContainerId: c.ID, WorkloadName: c.Workload, TaskId: c.Task, NodeId: c.Node, Slot: c.Slot, Kind: kind}
+	return kind
+}
+
+func containerProto(c metrics.Container) *pb.ContainerMetadata {
+	return &pb.ContainerMetadata{ContainerId: c.ID, WorkloadName: c.Workload, TaskId: c.Task, NodeId: c.Node, Slot: c.Slot, Kind: kindProto(c.Kind)}
 }
 
 func (s *ResourceServer) GetContainerTimeline(ctx context.Context, r *pb.GetContainerTimelineRequest) (*pb.GetContainerTimelineResponse, error) {

@@ -275,7 +275,7 @@ func TestLongProfileKeepsHourlyTotalsAndIdentifiesRecentLeaks(t *testing.T) {
 	}
 	require.NoError(t, s.Flush(ctx, now.Add(metrics.FlushGrace), false))
 	require.NoError(t, store.Downsample(ctx, now))
-	require.NoError(t, store.Retain(ctx, now.Add(-72*time.Hour), now.Add(-30*24*time.Hour), now.Add(-metrics.HeadroomTTL)))
+	require.NoError(t, store.Retain(ctx, now.Add(-72*time.Hour), now.Add(-30*24*time.Hour), now))
 	p, err := s.Profile(ctx, "web", now, 7*24*time.Hour)
 	require.NoError(t, err)
 	assert.EqualValues(t, 24, p.Count)

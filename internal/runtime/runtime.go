@@ -44,10 +44,14 @@ func NewGRPCServer(c config.Config, repo journal.ReadRepository, writer *ingest.
 		if c.Mode != "read" {
 			metricspb.RegisterMetricsIngestServiceServer(server, api)
 			h.SetServingStatus(metricspb.MetricsIngestService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+			metricspb.RegisterStorageIngestServiceServer(server, api)
+			h.SetServingStatus(metricspb.StorageIngestService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 		}
 		if c.Mode != "write" {
 			metricspb.RegisterResourceProfileServiceServer(server, api)
 			h.SetServingStatus(metricspb.ResourceProfileService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
+			metricspb.RegisterStorageProfileServiceServer(server, api)
+			h.SetServingStatus(metricspb.StorageProfileService_ServiceDesc.ServiceName, healthpb.HealthCheckResponse_SERVING)
 		}
 	}
 	h.SetServingStatus("", healthpb.HealthCheckResponse_SERVING)

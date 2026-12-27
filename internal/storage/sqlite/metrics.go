@@ -40,7 +40,7 @@ func OpenMetrics(ctx context.Context, path string, writable bool) (*MetricsStore
 			return nil, err
 		}
 		// auto_vacuum must be set on the empty file before WAL creates its header.
-		u.RawQuery = url.Values{"_pragma": {"busy_timeout(5000)", "auto_vacuum(INCREMENTAL)", "synchronous(NORMAL)"}, "_txlock": {"immediate"}}.Encode()
+		u.RawQuery = url.Values{"_pragma": {"busy_timeout(5000)", "foreign_keys(ON)", "auto_vacuum(INCREMENTAL)", "synchronous(NORMAL)"}, "_txlock": {"immediate"}}.Encode()
 		s.write, err = sql.Open("sqlite", u.String())
 		if err != nil {
 			return nil, err
